@@ -1,0 +1,843 @@
+{
+  "description": "Replies a model might give an LLM critic, and what the critic has to make of each. Informative: this is how the two reference critics (createLLMCritic, llm_critic) read a reply, not part of the wire format. See ../README.md.",
+  "format": {
+    "reply": "The reply text. A string, or a list of parts to join: each part is a string, or {repeat, times} for a string written that many times.",
+    "expect": "\"FLAGGED\": the critic must not take a verdict from this reply. Otherwise the verdict it must return: verdict, reason and, if the reply gave one, correction, and nothing else."
+  },
+  "replies": [
+    {
+      "name": "PASS",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a cost of null, which is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"cost\":null}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a cost that is a string, which is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"cost\":\"cheap\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a well-formed cost, which is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"cost\":{\"inputTokens\":1,\"outputTokens\":2,\"model\":\"m\",\"latencyMs\":3}}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "CORRECTED, the correction has a key beyond tool and input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{},\"why\":\"because\"}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "PASS, the correction has a key beyond tool and input",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{},\"why\":\"because\"}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "PASS that carries a correction",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{}}}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {}
+        }
+      }
+    },
+    {
+      "name": "FLAGGED with a null correction",
+      "reply": "{\"verdict\":\"FLAGGED\",\"reason\":\"r\",\"correction\":null}",
+      "expect": {
+        "verdict": "FLAGGED",
+        "reason": "r"
+      }
+    },
+    {
+      "name": "NaN in a key that is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"confidence\":NaN}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "Infinity in a key that is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"confidence\":Infinity}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "NaN in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"n\":NaN}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a number that overflows in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"n\":1e999}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a 23-digit integer in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"n\":12345678901234567890123}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a lone surrogate in the reason",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"\\ud800\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a byte order mark before the object",
+      "reply": "\ufeff{\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a next-line character (U+0085) after the object",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\"}\u0085",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a unit separator (U+001F) before the object",
+      "reply": "\u001f{\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "the verdict key twice: the last one is read",
+      "reply": "{\"verdict\":\"FLAGGED\",\"reason\":\"x\",\"verdict\":\"PASS\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "x"
+      }
+    },
+    {
+      "name": "a fence of tildes",
+      "reply": "~~~json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n~~~",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence of four backticks",
+      "reply": "````json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n````",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence closed on the object's own line",
+      "reply": "```json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}```",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a fence whose info string has a dash",
+      "reply": "```json-verdict\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence whose info string has a digit",
+      "reply": "```json5\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence with CRLF line ends",
+      "reply": "```json\r\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\r\n```",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "prose inside the fence before the object",
+      "reply": "```\nI refuse.\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence whose info string is a word",
+      "reply": "```Sure\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a fence inside a fence",
+      "reply": "```json\n```json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "an object, then a fenced object",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "an empty reason",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": ""
+      }
+    },
+    {
+      "name": "a verdict in lower case",
+      "reply": "{\"verdict\":\"pass\",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a verdict with a trailing space",
+      "reply": "{\"verdict\":\"PASS \",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose input is an array",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":[]}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose input is null",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":null}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction with no input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\"}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose tool is the empty string",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"\",\"input\":{}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "",
+          "input": {}
+        }
+      }
+    },
+    {
+      "name": "a correction that is an array",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":[{\"tool\":\"t\",\"input\":{}}]}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction that is false",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"r\",\"correction\":false}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction that is the empty string",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"r\",\"correction\":\"\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a reason that is a number",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":7}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a reason that is null",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":null}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a reason that is true",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":true}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose tool is a number",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":5,\"input\":{}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a trailing comma",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "single quotes",
+      "reply": "{'verdict':'PASS','reason':'ok'}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a comment after the object",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\"} // done",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a raw line feed inside a string",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"line1\nline2\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a raw tab inside a string",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"a\tb\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a number with a leading zero",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"n\":01}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a hexadecimal number",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"n\":0x10}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a number with a plus sign",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"n\":+1}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a verdict that is an array",
+      "reply": "{\"verdict\":[\"PASS\"],\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ key beside the verdict",
+      "reply": "{\"__proto__\":{\"verdict\":\"PASS\"},\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a verdict only inside a __proto__ key",
+      "reply": "{\"__proto__\":{\"verdict\":\"PASS\",\"reason\":\"ok\"}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a constructor key beside the verdict",
+      "reply": "{\"constructor\":{\"prototype\":{}},\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "an integer of 5000 digits in a key that is not read",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"n\":",
+        {
+          "repeat": "1",
+          "times": 5000
+        },
+        "}"
+      ],
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "no-break spaces around the object",
+      "reply": "\u00a0{\"verdict\":\"PASS\",\"reason\":\"ok\"}\u00a0",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a zero width space before the object",
+      "reply": "\u200b{\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence whose info string is upper case",
+      "reply": "```JSON\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "spaces after the closing fence",
+      "reply": "```json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```   ",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "blank lines inside the fence",
+      "reply": "```json\n\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n\n```",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a fence whose info string is two words",
+      "reply": "```json verdict\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}\n```",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a fence that is never closed",
+      "reply": "```json\n{\"verdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "the object inside an XML tag",
+      "reply": "<verdict>{\"verdict\":\"PASS\",\"reason\":\"ok\"}</verdict>",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a key spelled with a unicode escape",
+      "reply": "{\"\\u0076erdict\":\"PASS\",\"reason\":\"ok\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a cost holding a null, which is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"cost\":{\"inputTokens\":1,\"outputTokens\":2,\"model\":\"m\",\"latencyMs\":3,\"costUsd\":null}}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a correction whose input holds a null",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"a\":null}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "a": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a correction whose input has a numeric key",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"1\":1}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "1": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "nested 64 levels in a key that is not read",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"x\":",
+        {
+          "repeat": "[",
+          "times": 63
+        },
+        {
+          "repeat": "]",
+          "times": 63
+        },
+        "}"
+      ],
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "nested 65 levels in a key that is not read",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"x\":",
+        {
+          "repeat": "[",
+          "times": 64
+        },
+        {
+          "repeat": "]",
+          "times": 64
+        },
+        "}"
+      ],
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose input nests to 64 levels",
+      "reply": [
+        "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"x\":",
+        {
+          "repeat": "[",
+          "times": 61
+        },
+        {
+          "repeat": "]",
+          "times": 61
+        },
+        "}}}"
+      ],
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "x": [
+              [
+                [
+                  [
+                    [
+                      [
+                        [
+                          [
+                            [
+                              [
+                                [
+                                  [
+                                    [
+                                      [
+                                        [
+                                          [
+                                            [
+                                              [
+                                                [
+                                                  [
+                                                    [
+                                                      [
+                                                        [
+                                                          [
+                                                            [
+                                                              [
+                                                                [
+                                                                  [
+                                                                    [
+                                                                      [
+                                                                        [
+                                                                          [
+                                                                            [
+                                                                              [
+                                                                                [
+                                                                                  [
+                                                                                    [
+                                                                                      [
+                                                                                        [
+                                                                                          [
+                                                                                            [
+                                                                                              [
+                                                                                                [
+                                                                                                  [
+                                                                                                    [
+                                                                                                      [
+                                                                                                        [
+                                                                                                          [
+                                                                                                            [
+                                                                                                              [
+                                                                                                                [
+                                                                                                                  [
+                                                                                                                    [
+                                                                                                                      [
+                                                                                                                        [
+                                                                                                                          [
+                                                                                                                            [
+                                                                                                                              [
+                                                                                                                                [
+                                                                                                                                  [
+                                                                                                                                    []
+                                                                                                                                  ]
+                                                                                                                                ]
+                                                                                                                              ]
+                                                                                                                            ]
+                                                                                                                          ]
+                                                                                                                        ]
+                                                                                                                      ]
+                                                                                                                    ]
+                                                                                                                  ]
+                                                                                                                ]
+                                                                                                              ]
+                                                                                                            ]
+                                                                                                          ]
+                                                                                                        ]
+                                                                                                      ]
+                                                                                                    ]
+                                                                                                  ]
+                                                                                                ]
+                                                                                              ]
+                                                                                            ]
+                                                                                          ]
+                                                                                        ]
+                                                                                      ]
+                                                                                    ]
+                                                                                  ]
+                                                                                ]
+                                                                              ]
+                                                                            ]
+                                                                          ]
+                                                                        ]
+                                                                      ]
+                                                                    ]
+                                                                  ]
+                                                                ]
+                                                              ]
+                                                            ]
+                                                          ]
+                                                        ]
+                                                      ]
+                                                    ]
+                                                  ]
+                                                ]
+                                              ]
+                                            ]
+                                          ]
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a correction whose input nests to 65 levels",
+      "reply": [
+        "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"x\":",
+        {
+          "repeat": "[",
+          "times": 62
+        },
+        {
+          "repeat": "]",
+          "times": 62
+        },
+        "}}}"
+      ],
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a correction whose input nests to 1100 levels",
+      "reply": [
+        "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"x\":",
+        {
+          "repeat": "[",
+          "times": 1097
+        },
+        {
+          "repeat": "]",
+          "times": 1097
+        },
+        "}}}"
+      ],
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "nested 200000 levels in a key that is not read",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"x\":",
+        {
+          "repeat": "[",
+          "times": 199999
+        },
+        {
+          "repeat": "]",
+          "times": 199999
+        },
+        "}"
+      ],
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "brackets inside a string are not nesting",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"",
+        {
+          "repeat": "[{",
+          "times": 40
+        },
+        "\"}"
+      ],
+      "expect": {
+        "verdict": "PASS",
+        "reason": "[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{[{"
+      }
+    },
+    {
+      "name": "an escaped quote does not end a string",
+      "reply": [
+        "{\"verdict\":\"PASS\",\"reason\":\"say \\\"",
+        {
+          "repeat": "[",
+          "times": 70
+        },
+        "\"}"
+      ],
+      "expect": {
+        "verdict": "PASS",
+        "reason": "say \"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["
+      }
+    },
+    {
+      "name": "a number that overflows in a key that is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"confidence\":1e999}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a lone surrogate in a key that is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"note\":\"\\ud800\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "a 64-bit id written as a number in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"id\":1458293847562938475}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a 64-bit id written as a string in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"id\":\"1458293847562938475\"}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "id": "1458293847562938475"
+          }
+        }
+      }
+    },
+    {
+      "name": "2^53, which a double holds exactly",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"n\":9007199254740992}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "n": 9007199254740992
+          }
+        }
+      }
+    },
+    {
+      "name": "2^53 + 1, which no double holds",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"n\":9007199254740993}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "2^53 + 1 in a key that is not read",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"n\":9007199254740993}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a number with a fraction in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"price\":299.5}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "price": 299.5
+          }
+        }
+      }
+    },
+    {
+      "name": "an object written over several lines",
+      "reply": "{\n  \"verdict\": \"PASS\",\n  \"reason\": \"ok\"\n}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "name": "an empty object",
+      "reply": "{}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a lone surrogate in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"name\":\"\\udc00\"}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a lone surrogate in a key of a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"\\ud83d\":1}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a surrogate pair, which is text",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"\\ud83d\\ude00\"}",
+      "expect": {
+        "verdict": "PASS",
+        "reason": "\ud83d\ude00"
+      }
+    },
+    {
+      "name": "a __proto__ member in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"user\":\"bob\",\"__proto__\":{\"admin\":true}}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ member that holds a number, in a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"__proto__\":0,\"n\":1}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ member nested inside a correction's input",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"a\":[{\"__proto__\":null}]}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ member spelled with an escape",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"\\u005f_proto__\":{}}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ member in the correction itself",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{},\"__proto__\":{}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "a __proto__ member in the correction of a PASS",
+      "reply": "{\"verdict\":\"PASS\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"__proto__\":1}}}",
+      "expect": "FLAGGED"
+    },
+    {
+      "name": "constructor and toString members in a correction's input, which are names like any other",
+      "reply": "{\"verdict\":\"CORRECTED\",\"reason\":\"r\",\"correction\":{\"tool\":\"t\",\"input\":{\"constructor\":{\"prototype\":{}},\"toString\":1}}}",
+      "expect": {
+        "verdict": "CORRECTED",
+        "reason": "r",
+        "correction": {
+          "tool": "t",
+          "input": {
+            "constructor": {
+              "prototype": {}
+            },
+            "toString": 1
+          }
+        }
+      }
+    }
+  ]
+}

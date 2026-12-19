@@ -52,6 +52,59 @@ def test_map_execute_with_rule_critic_corrects() -> None:
     assert entry.critic.correction.input == {"amount": 50}
 
 
+def _nested(levels: int) -> list[Any]:
+    value: list[Any] = []
+    for _ in range(levels):
+        value = [value]
+    return value
+
+
+@pytest.mark.parametrize(
+    "correction_input",
+    [
+        {"n": float("inf")},
+        {"n": float("nan")},
+        {"id": 1458293847562938475},
+        {"note": "\ud800"},
+        {"x": _nested(5000)},
+    ],
+    ids=["infinity", "nan", "an integer no double holds", "a lone surrogate", "nested 5000 levels"],
+)
+def test_a_verdict_the_ledger_cannot_hash_is_recorded_as_flagged(correction_input: dict[str, Any]) -> None:
+    """The verdict goes into the hashed entry. One that cannot be hashed used
+    to make the append raise, and the action went unrecorded."""
+
+    def critic(action: Action, sb: Any, sa: Any) -> CriticResult:
+        return CriticResult(
+            verdict="CORRECTED",
+            reason="wrong amount",
+            correction={"tool": "pay", "input": correction_input},  # type: ignore[arg-type]
+        )
+
+    m = Map(critic=critic)
+    entry = m.execute(Action(tool="pay", input={"amount": 5}, output={"ok": True}))
+
+    assert entry.critic.verdict == "FLAGGED"
+    assert "cannot record (defaulting to FLAGGED)" in entry.critic.reason
+    assert entry.critic.correction is None
+    assert m.get_stats().total == 1
+    assert verify_chain([_entry_dict(e) for e in m.get_entries()]) == {"valid": True}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [None, "PASS", {"verdict": "PASS", "reason": "ok"}],
+    ids=["nothing", "a string", "a dict"],
+)
+def test_a_critic_that_returns_something_other_than_a_verdict_is_recorded_as_flagged(said: Any) -> None:
+    m = Map(critic=lambda action, sb, sa: said)
+    entry = m.execute(Action(tool="pay", input={"amount": 5}, output={"ok": True}))
+
+    assert entry.critic.verdict == "FLAGGED"
+    assert "not a verdict" in entry.critic.reason
+    assert m.get_stats().total == 1
+
+
 def test_map_chain_remains_verifiable_under_orchestrator() -> None:
     m = Map()
     for i in range(3):
