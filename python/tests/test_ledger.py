@@ -156,6 +156,56 @@ def test_committed_entries_excludes_rolled_back() -> None:
 # ─── Stats and export ──────────────────────────────────────────────────────
 
 
+def test_an_entry_holds_copies_of_what_it_was_given() -> None:
+    ledger = Ledger()
+    action = Action(tool="place_order", input={"items": ["a"]}, output={"status": "open"})
+    critic = CriticResult(
+        verdict="CORRECTED", reason="r", correction={"tool": "fix", "input": {"to": [1]}}
+    )
+    state = {"orders": 1}
+
+    entry = ledger.append(action, state, state, critic)
+    action.input["items"].append("b")
+    action.output["status"] = "cancelled"
+    assert critic.correction is not None
+    critic.correction.input["to"].append(2)
+    state["orders"] = 2
+
+    assert entry.action.input == {"items": ["a"]}
+    assert entry.action.output == {"status": "open"}
+    assert entry.critic.correction is not None
+    assert entry.critic.correction.input == {"to": [1]}
+    assert entry.snapshots.before == {"orders": 1}
+    assert verify_chain([_entry_dict(e) for e in ledger.get_entries()]) == {"valid": True}
+
+
+def test_the_state_a_rollback_returns_is_a_copy() -> None:
+    ledger = Ledger()
+    critic = CriticResult(verdict="PASS", reason="ok")
+    entry = ledger.append(Action(tool="t", input={}, output=None), {"notes": [1]}, {"notes": [1, 2]}, critic)
+
+    state = ledger.rollback_to(entry.id)["state"]
+    assert state == {"notes": [1]}
+    # The caller adopts it as the live state and goes on working.
+    state["notes"].append(42)
+
+    snapshot = ledger.get_entries()[0].snapshots.before
+    assert snapshot == {"notes": [1]}
+    assert state_hash(snapshot) == entry.stateBefore
+
+
+def test_a_copy_keeps_null_and_unset_apart() -> None:
+    ledger = Ledger()
+    critic = CriticResult(verdict="PASS", reason="ok")
+
+    with_null = ledger.append(Action(tool="t", input={}, output=None), None, None, critic)
+    without = ledger.append(Action(tool="t", input={}), None, None, critic)
+
+    assert "output" in to_jsonable(with_null)["action"]
+    assert "output" not in to_jsonable(without)["action"]
+    assert verify_chain([_entry_dict(e) for e in ledger.get_entries()]) == {"valid": True}
+
+
 def test_stats_count_corrections_and_flags() -> None:
     ledger = Ledger()
 

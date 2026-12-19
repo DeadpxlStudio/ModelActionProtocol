@@ -251,9 +251,10 @@ class Map:
             NotReversible: an affected entry has no registered reverser
                 AND the runtime requires one (currently never — missing
                 reversers are skipped silently in v0.1).
-            ReversalFailed: a registered reverser raised. The exception
-                wraps the underlying error; the failed entry's id and tool
-                are in the message.
+            ReversalFailed: a registered reverser raised. The message
+                names the tool; the reverser's own exception is its
+                ``__cause__``. It does not say which entry failed or which
+                reversers had already run.
         """
         target = self._ledger.get_entry(entry_id)
         if target is None:
@@ -281,7 +282,10 @@ class Map:
                     e.id,
                 )
                 continue
-            self._reversers.execute(e.action, e.action.output)
+            # A copy: what a reverser does to what it is given stays out of
+            # the ledger.
+            recorded = e.action.model_copy(deep=True)
+            self._reversers.execute(recorded, recorded.output)
 
         # All reversers succeeded → update ledger state atomically.
         return self._ledger.rollback_to(entry_id)
