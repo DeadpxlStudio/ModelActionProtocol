@@ -8,8 +8,10 @@ on:
 
 jobs:
   test:
+    name: TypeScript (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node-version: [20, 22]
     steps:
@@ -20,3 +22,58 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run build:cli
+      - name: The CLI verifies a fixture, and rejects a tampered ledger
+        run: |
+          node packages/cli/bin/map.js verify spec/fixtures/v0.1/pass-only-3-actions.json
+          if node packages/cli/bin/map.js verify apps/verifier/public/sample-tampered.ledger.json; then
+            echo "the tampered sample verified" >&2
+            exit 1
+          fi
+
+  python:
+    name: Python ${{ matrix.python-version }}${{ matrix.pydantic && format(' (pydantic {0})', matrix.pydantic) || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Python and the oldest Pydantic the package says it supports.
+          - python-version: "3.10"
+            pydantic: "2.5.*"
+          - python-version: "3.12"
+          - python-version: "3.14"
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e ".[dev]"
+      - if: matrix.pydantic
+        run: python -m pip install "pydantic==${{ matrix.pydantic }}"
+      - run: python -m pytest
+
+  differential:
+    # Each implementation writes random ledgers with its own Ledger class and
+    # the other one verifies them. See scripts/differential.mjs. The seed is
+    # printed; a failure names the command that replays it.
+    name: Cross-language differential
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run build
+      - run: python -m pip install -e ./python
+      - run: npm run test:differential
+        env:
+          PYTHON: python
+          LEDGERS: "1000"

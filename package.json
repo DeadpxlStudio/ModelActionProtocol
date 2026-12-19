@@ -33,6 +33,7 @@
     "test": "vitest",
     "test:fixtures": "vitest run src/__tests__/conformance.test.ts",
     "test:python-output-conformance": "vitest run src/__tests__/python-output-conformance.test.ts",
+    "test:differential": "node scripts/differential.mjs",
     "generate-fixtures": "tsx scripts/generate-fixtures.ts",
     "build:cli": "npm run build --workspace=@model-action-protocol/cli",
     "dev:verifier": "npm run dev --workspace=verifier",
