@@ -43,6 +43,7 @@ all = [
 ]
 dev = [
   "pytest>=8.0",
+  "tomli>=1.1; python_version < '3.11'",
   "hypothesis>=6.100",
   "ruff>=0.7",
   "mypy>=1.13",
