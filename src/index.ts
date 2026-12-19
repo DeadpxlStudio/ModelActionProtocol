@@ -20,10 +20,12 @@ export { createLLMCritic, createRuleCritic, createTieredCritic, defaultRiskClass
 export type { CriticFunction, RiskTier, RiskClassifier } from "./critic.js";
 
 // Rollback
-export { executeRollback, findLastProblem, findSafePoint } from "./rollback.js";
+export { executeRollback, findLastProblem, findSafePoint, RollbackError } from "./rollback.js";
+export type { RollbackResult, RollbackOptions } from "./rollback.js";
 
 // Snapshot & Hashing
-export { sha256, serializeState, captureSnapshot, computeEntryHash, verifyChain } from "./snapshot.js";
+export { sha256, serializeState, captureSnapshot, computeEntryHash, verifyChain, MAX_NESTING } from "./snapshot.js";
+export type { StateSnapshot } from "./snapshot.js";
 
 // Executor
 export { executeAction, executeSequence } from "./executor.js";
@@ -51,7 +53,7 @@ export type {
 export { MAP_VERSION, MAP_PROTOCOL } from "./protocol.js";
 
 // Pre-built tool helpers
-export { defineTool, defineRestoreTool, defineCompensateTool, defineEscalateTool } from "./tool-builder.js";
+export { defineTool, defineRestoreTool, defineCompensateTool, defineEscalateTool, reversalGap } from "./tool-builder.js";
 
 // Learning Engine — the ledger IS the training data
 export { LearningEngine } from "./learning.js";
