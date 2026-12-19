@@ -1,6 +1,6 @@
 {
   "name": "@model-action-protocol/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MAP (Model Action Protocol) — Cryptographic provenance, self-healing, and state rollback for autonomous AI agents",
   "type": "module",
   "main": "dist/index.js",
