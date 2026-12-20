@@ -1,0 +1,64 @@
+{
+  "keys": [
+    {
+      "kid": "HXbv7Y5qN0ViY7fdZ5TsvPdXMK7zHnOaik0iAqTl8AE",
+      "actor": {
+        "id": "dana@example.com",
+        "type": "human"
+      },
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "QSqNjx4J4Qc8EKzyTWEijkfQraX4UXotecsNcUlqg38"
+      }
+    },
+    {
+      "kid": "SoULUWeB2miT79kJiOHSAPKZgZjOsS9rSuGvEuOnyJ8",
+      "actor": {
+        "id": "omar@example.com",
+        "type": "human"
+      },
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "FnLEIuyN32kpsRefMgREeW-fIlnaLDpOXZBCadXIv2Q"
+      }
+    },
+    {
+      "kid": "5txCFRAwGSvBtQqqLlUW7Vh6wopZvqbB8dY09abC-qE",
+      "actor": {
+        "id": "hr-agent",
+        "type": "agent"
+      },
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "3OEiii6R8bFVguvB3iRui9UvEHzF4XzynjJVpjlgCBw"
+      }
+    },
+    {
+      "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw",
+      "actor": {
+        "id": "finance-agent",
+        "type": "agent"
+      },
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "sTLaN8W-XgM06NVsSAV6wovfTrGgwJTAfvIphi1PpHA"
+      }
+    },
+    {
+      "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE",
+      "actor": {
+        "id": "payroll-agent",
+        "type": "agent"
+      },
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "EfA83hYft1PcVwm1FCGd0OhMAMXAYQ7nN2C1bEFMrDs"
+      }
+    }
+  ]
+}

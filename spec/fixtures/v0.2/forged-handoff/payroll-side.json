@@ -1,0 +1,131 @@
+{
+  "protocol": "map",
+  "version": "0.2.0",
+  "ledger": "payroll-side",
+  "records": [
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll-side",
+        "sequence": 0,
+        "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "timestamp": "2027-01-12T09:01:00.000Z",
+        "kind": "ACCEPT",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "finance-agent",
+          "payroll-agent"
+        ],
+        "body": {
+          "accepts": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541",
+          "as": "task"
+        },
+        "intent": {
+          "taskRef": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541"
+        },
+        "refs": [
+          {
+            "ledger": "finance",
+            "entryHash": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541"
+          }
+        ]
+      },
+      "hash": "16c0a63c9971288ca956ded340ba380060a6580927be27c8a9b42a2e3f051ebd",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..7CQOhg65Wt27o7K9fAEQv1rSNTzFhYidm1YH3X8AX6k79bVZGIKpLERrdvjpth9Ley0VRFcgDZur2lHNY8BMDg",
+      "content": {
+        "cited": [
+          {
+            "entry": {
+              "v": "0.2",
+              "ledger": "finance",
+              "sequence": 0,
+              "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+              "timestamp": "2027-01-12T09:00:00.000Z",
+              "kind": "HANDOFF",
+              "actor": {
+                "id": "finance-agent",
+                "type": "agent",
+                "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+              },
+              "lineage": [
+                "finance-agent"
+              ],
+              "body": {
+                "to": {
+                  "id": "payroll-agent"
+                },
+                "task": "78b6158d1816eeb66eed208778455961faa11cdfc55984ed44131b40336a06ac",
+                "scope": [
+                  "updatePayrollRecord",
+                  "postBudgetTransfer"
+                ]
+              }
+            },
+            "hash": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541",
+            "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..XPLZsw_z_PuASIal1ZZz3lZa2fhoVBsk7oUJfm3qGvAfePV-hax2wvhSLS08xc7aIGZi7EWXCCU_oByAI8kkAQ"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll-side",
+        "sequence": 1,
+        "parentHash": "16c0a63c9971288ca956ded340ba380060a6580927be27c8a9b42a2e3f051ebd",
+        "timestamp": "2027-01-12T09:02:00.000Z",
+        "kind": "ACTION",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "finance-agent",
+          "payroll-agent"
+        ],
+        "body": {
+          "tool": "postBudgetTransfer",
+          "input": "df3a2bc15c5e8c611d25357f0a0371264927627e167a3f70bf0552fa50b74e82",
+          "outcome": "executed",
+          "stateBefore": "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24",
+          "stateAfter": "7f7c768a11066bb788d718c7e3ffdface898b9004468a5a379a17dd075fbf320",
+          "output": "3e28710e455c857f3f37d63a79fa3f7b4347b0b7ade849de867d6b13f67a9906"
+        },
+        "intent": {
+          "taskRef": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541"
+        },
+        "refs": [
+          {
+            "ledger": "finance",
+            "entryHash": "40d09b7574f348925ab47cd4220d113b1e7941aedc63a4767249e272c1c8b541"
+          }
+        ]
+      },
+      "hash": "05259895f80a17e893d1b616c6673fdf6365eaa71b9ab2376c5b8ecd3e23a7eb",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..XrJfQQ4PNrVYScLeyrLkPqLLGm1o_0rgdZ1l6HeoRCPwDHAOlWk7mM5OVgAuBRxTQoxuDRggtIe2nQ2PcFsNCQ",
+      "content": {
+        "values": {
+          "df3a2bc15c5e8c611d25357f0a0371264927627e167a3f70bf0552fa50b74e82": {
+            "amount": 500000,
+            "from": "Sales",
+            "to": "Support"
+          },
+          "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24": {
+            "posted": false
+          },
+          "7f7c768a11066bb788d718c7e3ffdface898b9004468a5a379a17dd075fbf320": {
+            "posted": true
+          },
+          "3e28710e455c857f3f37d63a79fa3f7b4347b0b7ade849de867d6b13f67a9906": {
+            "journal": "JE-1190"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,532 @@
+{
+  "protocol": "map",
+  "version": "0.2.0",
+  "ledger": "finance",
+  "records": [
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 0,
+        "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "timestamp": "2027-01-11T09:04:00.000Z",
+        "kind": "ACCEPT",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "accepts": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de",
+          "as": "task"
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de",
+            "head": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "0e3d8c94dc1a7e048718b88f2c6baa00dd9a285ffff5c31d545e57741a97e1f6",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..b7O3HUfVf6-PjvfR_nQ0u3IyzvRxp7EM7Qpk83x19u7a8-Fn-cPNUp1lZY2qnzx_aQ0b5qwHh3DG9lxLKR-SDg",
+      "content": {
+        "cited": [
+          {
+            "entry": {
+              "v": "0.2",
+              "ledger": "hr",
+              "sequence": 3,
+              "parentHash": "be73e09efd668c44ec06e3e8e6f4a3e2a3e031b91bce1f626241cf53ecf38873",
+              "timestamp": "2027-01-11T09:03:00.000Z",
+              "kind": "HANDOFF",
+              "actor": {
+                "id": "hr-agent",
+                "type": "agent",
+                "kid": "5txCFRAwGSvBtQqqLlUW7Vh6wopZvqbB8dY09abC-qE"
+              },
+              "lineage": [
+                "dana@example.com",
+                "hr-agent"
+              ],
+              "body": {
+                "to": {
+                  "id": "finance-agent"
+                },
+                "task": "93a15b057f96dab35bcb94804a8aaff398e40603d544f1b06bf6a195f59a569e",
+                "scope": [
+                  "reforecastBudget",
+                  "postBudgetTransfer",
+                  "updatePayrollRecord"
+                ],
+                "approval": [
+                  "postBudgetTransfer"
+                ]
+              },
+              "intent": {
+                "taskRef": "06bb03f61d41bb48b8c17f4a6129c03086ff69f5f9e6314738c7171569a9b4f7"
+              }
+            },
+            "hash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de",
+            "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiNXR4Q0ZSQXdHU3ZCdFFxcUxsVVc3Vmg2d29wWnZxYkI4ZFkwOWFiQy1xRSJ9..2yAQ-qslkaM31kaSIuWPKoJfET7MtBhtiTUeitFqw-qXeLyXRmkpzX5IDG2sN06FRFgqM2k8DsgGNQJXn6vvCQ"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 1,
+        "parentHash": "0e3d8c94dc1a7e048718b88f2c6baa00dd9a285ffff5c31d545e57741a97e1f6",
+        "timestamp": "2027-01-11T09:05:00.000Z",
+        "kind": "ACTION",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "tool": "reforecastBudget",
+          "input": "feafabb0162231652c4403a52fcd7ff7528b292cb420fec86c94d5b47bafeebf",
+          "outcome": "executed",
+          "stateBefore": "d95a687907da415c502a950ecf331843f48c8df1b4d35906fa2b244049ebbe2f",
+          "stateAfter": "0fc146963dc01ceb1a31072de2cfb4e87a708516b877d56582179e6950f87138",
+          "output": "7243815694b288dc106c52fc6f0493b48fb01d1aa004f61c04db254a91c9ae9e",
+          "critic": {
+            "verdict": "PASS",
+            "reason": "totals unchanged"
+          }
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "c85fd43df884ec92826a2af37fba1ce43bad13784f6960964771a461b7d2fff3",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..HDW4j8GYHmou_fdlMqGjG2ZWnc8QhGPnGy2Q4WdzhWoUdHnOZDEgedod3GLHOCY5TlozEq8s7LR2fpk91tlqCw",
+      "content": {
+        "values": {
+          "feafabb0162231652c4403a52fcd7ff7528b292cb420fec86c94d5b47bafeebf": {
+            "fte": 1
+          },
+          "d95a687907da415c502a950ecf331843f48c8df1b4d35906fa2b244049ebbe2f": {
+            "sales": 1200000,
+            "support": 700000
+          },
+          "0fc146963dc01ceb1a31072de2cfb4e87a708516b877d56582179e6950f87138": {
+            "sales": 1106000,
+            "support": 794000
+          },
+          "7243815694b288dc106c52fc6f0493b48fb01d1aa004f61c04db254a91c9ae9e": {
+            "delta": 94000
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 2,
+        "parentHash": "c85fd43df884ec92826a2af37fba1ce43bad13784f6960964771a461b7d2fff3",
+        "timestamp": "2027-01-11T09:06:00.000Z",
+        "kind": "ACTION",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "tool": "postBudgetTransfer",
+          "input": "01948cdfcf3518005c84804973e17c2fbeb57d4e5985caaf10859da3f4dc920d",
+          "outcome": "held",
+          "stateBefore": "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24",
+          "stateAfter": "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24",
+          "reversal": {
+            "strategy": "ESCALATE"
+          }
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "49c71dfb1745f85c7112d30582241db34237838a50e198404772e7b3209a9d66",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..etQifhRlYWqlqEdB1M2oP-44IRRhQUipro492p5WRzJ8k9BDzIAClnIdeXb6uuUOscjhB2S0tVINH7AMfWDsAQ",
+      "content": {
+        "values": {
+          "01948cdfcf3518005c84804973e17c2fbeb57d4e5985caaf10859da3f4dc920d": {
+            "amount": 94000,
+            "from": "Sales",
+            "to": "Support"
+          },
+          "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24": {
+            "posted": false
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 3,
+        "parentHash": "49c71dfb1745f85c7112d30582241db34237838a50e198404772e7b3209a9d66",
+        "timestamp": "2027-01-11T09:07:00.000Z",
+        "kind": "APPROVAL",
+        "actor": {
+          "id": "omar@example.com",
+          "type": "human",
+          "kid": "SoULUWeB2miT79kJiOHSAPKZgZjOsS9rSuGvEuOnyJ8"
+        },
+        "lineage": [
+          "omar@example.com"
+        ],
+        "body": {
+          "subject": "49c71dfb1745f85c7112d30582241db34237838a50e198404772e7b3209a9d66",
+          "decision": "approved",
+          "note": "within the Q1 envelope"
+        }
+      },
+      "hash": "6f1c15662964906c2fb139d358eab053d092f74dadcab84ae9a02843f13ce4b6",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiU29VTFVXZUIybWlUNzlrSmlPSFNBUEtaZ1pqT3NTOXJTdUd2RXVPbnlKOCJ9..z6yb0ahhIoalw4BPoG0YIkJe9UA_5VTryYr_9EahzRxnq7huFf5pBpQvnKluV2Z_YBLVKwJrVSCcoQdBEQ60DQ"
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 4,
+        "parentHash": "6f1c15662964906c2fb139d358eab053d092f74dadcab84ae9a02843f13ce4b6",
+        "timestamp": "2027-01-11T09:08:00.000Z",
+        "kind": "ACTION",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "tool": "postBudgetTransfer",
+          "input": "01948cdfcf3518005c84804973e17c2fbeb57d4e5985caaf10859da3f4dc920d",
+          "outcome": "executed",
+          "stateBefore": "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24",
+          "stateAfter": "7f7c768a11066bb788d718c7e3ffdface898b9004468a5a379a17dd075fbf320",
+          "output": "731f8e79c48501a3113745f18b9e12aa5c0cb811341a1078636b604766b8ca14",
+          "reversal": {
+            "strategy": "ESCALATE"
+          }
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de",
+          "grantRef": "6f1c15662964906c2fb139d358eab053d092f74dadcab84ae9a02843f13ce4b6"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "fbe3f79f7197161ba46c99ad988d1b48ebee49ca55994e56d5faf50c03f46ab2",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9.._iqrPNkJOyx5qrbDMSrguGXMbEBtgIJgog_U9exr3yGAXfNzuVGGJz6Jd3qiVgxiHUnFRV88ho1np5wyE7DWBg",
+      "content": {
+        "values": {
+          "01948cdfcf3518005c84804973e17c2fbeb57d4e5985caaf10859da3f4dc920d": {
+            "amount": 94000,
+            "from": "Sales",
+            "to": "Support"
+          },
+          "82f5e7c9fd9bfc372595512beffd7e6d587d588f417d07bd92a30d777639cb24": {
+            "posted": false
+          },
+          "7f7c768a11066bb788d718c7e3ffdface898b9004468a5a379a17dd075fbf320": {
+            "posted": true
+          },
+          "731f8e79c48501a3113745f18b9e12aa5c0cb811341a1078636b604766b8ca14": {
+            "journal": "JE-1181"
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 5,
+        "parentHash": "fbe3f79f7197161ba46c99ad988d1b48ebee49ca55994e56d5faf50c03f46ab2",
+        "timestamp": "2027-01-11T09:09:00.000Z",
+        "kind": "HANDOFF",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "to": {
+            "id": "payroll-agent"
+          },
+          "task": "17da091a09170a81dcd1499566047658ab8c33ff1b1a125eed4228921e7ead9a",
+          "scope": [
+            "updatePayrollRecord"
+          ]
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..KgDOVxTzwBN98vVZAzXg6NVgtJ1yt7CVhidTxN0TFKgAVR__L9L6DDacn-LKJ63Czyp1Beh9Ry82pT-h1ZK8AQ",
+      "content": {
+        "values": {
+          "17da091a09170a81dcd1499566047658ab8c33ff1b1a125eed4228921e7ead9a": {
+            "costCentre": {
+              "employee": "E-2291",
+              "from": "CC-SALES",
+              "to": "CC-SUPPORT"
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 6,
+        "parentHash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+        "timestamp": "2027-01-11T09:14:00.000Z",
+        "kind": "ACCEPT",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "accepts": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+          "as": "result"
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          },
+          {
+            "ledger": "payroll",
+            "entryHash": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+            "head": "e6b4f232cc5c9bbb730e5a5f910dddecafec7d8540bc38c2f24b44720abb5888"
+          }
+        ]
+      },
+      "hash": "de2442ed19b7d5f2937642224fe387388edcf3882f7d1b090d8eb5f58da4130c",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..EPNcxEeoWBZCgCdC63ANiyxgH0rW76_y8uEKuRdY8l0P6s9Hanz4ebjNui12FExzAC43dPiYKm4MXWC6XVX3Dw",
+      "content": {
+        "cited": [
+          {
+            "entry": {
+              "v": "0.2",
+              "ledger": "payroll",
+              "sequence": 2,
+              "parentHash": "fb9181c8ae352c52f6e9eb4d34ed1f1f933e35df911ccaffcaa7e8fcd85f4017",
+              "timestamp": "2027-01-11T09:12:00.000Z",
+              "kind": "RETURN",
+              "actor": {
+                "id": "payroll-agent",
+                "type": "agent",
+                "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+              },
+              "lineage": [
+                "dana@example.com",
+                "hr-agent",
+                "finance-agent",
+                "payroll-agent"
+              ],
+              "body": {
+                "handoff": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+                "status": "completed",
+                "result": "0c7ea57d2d88aca6d0378ec45260ad0abe418fc323bbca1c3f6e52852f1efdba"
+              },
+              "intent": {
+                "taskRef": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+              },
+              "refs": [
+                {
+                  "ledger": "finance",
+                  "entryHash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+                }
+              ]
+            },
+            "hash": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+            "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..exrSNOERLjq3WO4clFj2jNNuSwUzwdfzToPBVzWXcmX_DJfQ1UfGD-0w78cDM5XBeiodYzPbP48EdKuSZ1gDCQ"
+          },
+          {
+            "entry": {
+              "v": "0.2",
+              "ledger": "payroll",
+              "sequence": 3,
+              "parentHash": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+              "timestamp": "2027-01-11T09:13:00.000Z",
+              "kind": "HEAD",
+              "actor": {
+                "id": "payroll-agent",
+                "type": "agent",
+                "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+              },
+              "lineage": [
+                "payroll-agent"
+              ],
+              "body": {
+                "final": true
+              }
+            },
+            "hash": "e6b4f232cc5c9bbb730e5a5f910dddecafec7d8540bc38c2f24b44720abb5888",
+            "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..7WXZUu6oJDXmA2kRmd7CFHytJZXdjn21wLEvofpLXd7z7tdGGb1_vq1XxODxRdB05J5WPt8a8JKMekFfkLNlDg"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 7,
+        "parentHash": "de2442ed19b7d5f2937642224fe387388edcf3882f7d1b090d8eb5f58da4130c",
+        "timestamp": "2027-01-11T09:15:00.000Z",
+        "kind": "RETURN",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent"
+        ],
+        "body": {
+          "handoff": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de",
+          "status": "completed",
+          "result": "731f8e79c48501a3113745f18b9e12aa5c0cb811341a1078636b604766b8ca14"
+        },
+        "intent": {
+          "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+        },
+        "refs": [
+          {
+            "ledger": "hr",
+            "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+          }
+        ]
+      },
+      "hash": "74d654ce903f1042128bd86503a4dc7ba56222a414ff54683ec4595e030b2b88",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..uQpEAhMSrGPc0krLW7qgoXDJko2X7e5KyimDzNyuoaPVaG3NBJ9JllKIAb5cas8WyXxOKrtmvviy1423p58GBQ",
+      "content": {
+        "values": {
+          "731f8e79c48501a3113745f18b9e12aa5c0cb811341a1078636b604766b8ca14": {
+            "journal": "JE-1181"
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 8,
+        "parentHash": "74d654ce903f1042128bd86503a4dc7ba56222a414ff54683ec4595e030b2b88",
+        "timestamp": "2027-01-11T09:16:00.000Z",
+        "kind": "REVIEW",
+        "actor": {
+          "id": "omar@example.com",
+          "type": "human",
+          "kid": "SoULUWeB2miT79kJiOHSAPKZgZjOsS9rSuGvEuOnyJ8"
+        },
+        "lineage": [
+          "omar@example.com"
+        ],
+        "body": {
+          "from": 0,
+          "to": 7,
+          "toHash": "74d654ce903f1042128bd86503a4dc7ba56222a414ff54683ec4595e030b2b88",
+          "verdict": "accepted"
+        }
+      },
+      "hash": "8a322a9b24f4390fbdf2deebe8ad11f2333cbd3347f8fbf4cc1def080ee6d481",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiU29VTFVXZUIybWlUNzlrSmlPSFNBUEtaZ1pqT3NTOXJTdUd2RXVPbnlKOCJ9..gtqMNoE30hMExSGC55Xnq0inhAbMuCHEZNB-VgIAD27T-tF6UaNTip9PRwJ6-BT0H3wKK-Az5_-dGzvWHQwZBA"
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "finance",
+        "sequence": 9,
+        "parentHash": "8a322a9b24f4390fbdf2deebe8ad11f2333cbd3347f8fbf4cc1def080ee6d481",
+        "timestamp": "2027-01-11T09:17:00.000Z",
+        "kind": "HEAD",
+        "actor": {
+          "id": "finance-agent",
+          "type": "agent",
+          "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+        },
+        "lineage": [
+          "finance-agent"
+        ],
+        "body": {
+          "final": true
+        }
+      },
+      "hash": "be89d0c9432037356de84477da1114909d9e25303798e036824db59a9f89fda6",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..smwp9jW8GU4iydQ8detS1WGLV3e2SZJrmwRs58wU8jdY6Q3bchLm5q-waOYATIKpmrVhnWcTTKEjrFUgQfBCBw"
+    }
+  ]
+}
