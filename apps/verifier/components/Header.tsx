@@ -10,6 +10,12 @@ export function Header() {
           <span className="text-[var(--color-text-faint)]">verifier</span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-3 text-xs">
+          <Link
+            href="/workstream"
+            className="px-2 py-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
+          >
+            Workstreams <span className="hidden sm:inline text-[var(--color-text-faint)]">v0.2</span>
+          </Link>
           <a
             href="https://github.com/DeadpxlStudio/ModelActionProtocol"
             target="_blank"

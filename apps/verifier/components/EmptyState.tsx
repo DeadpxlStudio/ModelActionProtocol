@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ArrowRight, FileJson } from "./icons";
 
@@ -144,6 +145,12 @@ export function EmptyState({
 
       <p className="text-center text-xs text-[var(--color-text-faint)]">
         nothing leaves your browser unless you click <span className="font-mono text-[var(--color-text-muted)]">Verify</span>
+      </p>
+      <p className="text-center text-xs text-[var(--color-text-faint)]">
+        Several agents, with signed ledgers (v0.2 draft)?{" "}
+        <Link href="/workstream" className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline underline-offset-2">
+          Verify a workstream
+        </Link>
       </p>
     </div>
   );

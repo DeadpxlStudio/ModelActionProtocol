@@ -37,6 +37,11 @@ export function parseLedger(text: string): ExportedLedger {
   } catch (err) {
     throw new Error(`Could not parse JSON: ${(err as Error).message}`);
   }
+  if (parsed && typeof parsed === "object" && "records" in parsed) {
+    throw new Error(
+      "This is a v0.2 ledger (it has 'records'). Verify it, with the other ledgers of its workstream and their key set, at /workstream."
+    );
+  }
   if (!parsed || typeof parsed !== "object" || !("entries" in parsed)) {
     throw new Error(
       "Ledger JSON must be an object with an 'entries' array. Use map.exportLedger() from @model-action-protocol/core to produce one."
