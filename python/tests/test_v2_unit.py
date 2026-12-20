@@ -225,6 +225,19 @@ def test_refuses_what_is_not_a_key(key: str, reason: str) -> None:
     assert reason in str(key_problem(bytes.fromhex(key)))
 
 
+def test_refuses_a_key_that_is_a_real_key_plus_a_point_of_small_order() -> None:
+    # (x, y) plus (0, -1), the point of order 2, is (-x, -y). The sum is on
+    # the curve and not of small order; it is outside the prime-order
+    # subgroup, and a check that refused only small orders would take it.
+    real = Ed25519PrivateKey.from_private_bytes(bytes(range(32))).public_key().public_bytes_raw()
+    assert key_problem(real) is None
+    field = 2**255 - 19
+    y = int.from_bytes(real, "little") & ((1 << 255) - 1)
+    sign = real[31] >> 7
+    mixed = ((field - y) | ((1 - sign) << 255)).to_bytes(32, "little")
+    assert "prime order" in str(key_problem(mixed))
+
+
 def test_a_key_of_small_order_does_not_sign_a_ledger() -> None:
     # Under the neutral element, R = the neutral element and S = 0 satisfy the
     # verification equation for every message, so this one signature "signs"
