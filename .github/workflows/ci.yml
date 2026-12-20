@@ -54,9 +54,12 @@ jobs:
       - run: python -m pytest
 
   differential:
-    # Each implementation writes random ledgers with its own Ledger class and
-    # the other one verifies them. See scripts/differential.mjs. The seed is
-    # printed; a failure names the command that replays it.
+    # v0.1: each implementation writes random ledgers with its own Ledger class
+    # and the other one verifies them (scripts/differential.mjs).
+    # v0.2 draft: random workstreams, then damaged copies of them, verified by
+    # both implementations, which must report the same findings
+    # (scripts/differential-v2.mjs). Each run takes a new seed and prints it;
+    # a failure names the command that replays it.
     name: Cross-language differential
     runs-on: ubuntu-latest
     steps:
@@ -69,8 +72,13 @@ jobs:
           python-version: "3.12"
       - run: npm ci
       - run: npm run build
-      - run: python -m pip install -e ./python
+      - run: python -m pip install -e "./python[v2]"
       - run: npm run test:differential
         env:
           PYTHON: python
           LEDGERS: "1000"
+      - name: The two v0.2 verifiers agree on random and damaged workstreams
+        run: npm run test:differential-v2
+        env:
+          PYTHON: python
+          CASES: "2000"
