@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -52,6 +53,59 @@ def test_map_execute_with_rule_critic_corrects() -> None:
     assert entry.critic.correction.input == {"amount": 50}
 
 
+def _nested(levels: int) -> list[Any]:
+    value: list[Any] = []
+    for _ in range(levels):
+        value = [value]
+    return value
+
+
+@pytest.mark.parametrize(
+    "correction_input",
+    [
+        {"n": float("inf")},
+        {"n": float("nan")},
+        {"id": 1458293847562938475},
+        {"note": "\ud800"},
+        {"x": _nested(5000)},
+    ],
+    ids=["infinity", "nan", "an integer no double holds", "a lone surrogate", "nested 5000 levels"],
+)
+def test_a_verdict_the_ledger_cannot_hash_is_recorded_as_flagged(correction_input: dict[str, Any]) -> None:
+    """The verdict goes into the hashed entry. One that cannot be hashed used
+    to make the append raise, and the action went unrecorded."""
+
+    def critic(action: Action, sb: Any, sa: Any) -> CriticResult:
+        return CriticResult(
+            verdict="CORRECTED",
+            reason="wrong amount",
+            correction={"tool": "pay", "input": correction_input},  # type: ignore[arg-type]
+        )
+
+    m = Map(critic=critic)
+    entry = m.execute(Action(tool="pay", input={"amount": 5}, output={"ok": True}))
+
+    assert entry.critic.verdict == "FLAGGED"
+    assert "cannot record (defaulting to FLAGGED)" in entry.critic.reason
+    assert entry.critic.correction is None
+    assert m.get_stats().total == 1
+    assert verify_chain([_entry_dict(e) for e in m.get_entries()]) == {"valid": True}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [None, "PASS", {"verdict": "PASS", "reason": "ok"}],
+    ids=["nothing", "a string", "a dict"],
+)
+def test_a_critic_that_returns_something_other_than_a_verdict_is_recorded_as_flagged(said: Any) -> None:
+    m = Map(critic=lambda action, sb, sa: said)
+    entry = m.execute(Action(tool="pay", input={"amount": 5}, output={"ok": True}))
+
+    assert entry.critic.verdict == "FLAGGED"
+    assert "not a verdict" in entry.critic.reason
+    assert m.get_stats().total == 1
+
+
 def test_map_chain_remains_verifiable_under_orchestrator() -> None:
     m = Map()
     for i in range(3):
@@ -86,6 +140,61 @@ def test_reversible_decorator_registers_and_invokes_on_rollback() -> None:
 
     m.rollback_to(entry.id)
     assert reversed_calls == [("place_order", output)]
+
+
+def test_a_reverser_that_changes_the_record_its_tool_returned_leaves_the_ledger_as_it_was() -> None:
+    """The README's quick start: the tool returns the row it keeps, and the
+    reverser marks that row cancelled. The entry was hashed with the row
+    open, and it still says open."""
+    orders: dict[str, dict[str, Any]] = {}
+    m = Map()
+
+    def cancel_order(action: Action, output: Any) -> None:
+        orders[output["orderId"]]["status"] = "cancelled"
+
+    @m.reversible(reverser=cancel_order)
+    def place_order(item_id: str) -> dict[str, Any]:
+        orders[item_id] = {"orderId": item_id, "status": "open"}
+        return orders[item_id]
+
+    entry = m.execute(
+        Action(tool="place_order", input={"item_id": "A"}, output=place_order(item_id="A"))
+    )
+    m.rollback_to(entry.id)
+
+    assert orders["A"]["status"] == "cancelled"
+    assert m.get_entries()[0].action.output == {"orderId": "A", "status": "open"}
+    assert verify_chain([_entry_dict(e) for e in m.get_entries()]) == {"valid": True}
+
+
+def test_a_reverser_is_handed_copies() -> None:
+    m = Map()
+
+    def scribble(action: Action, output: Any) -> None:
+        action.input["amount"] = 0
+        output["refunded"] = True
+
+    m.register_reverser("charge", scribble)
+    entry = m.execute(Action(tool="charge", input={"amount": 5}, output={"chargeId": "ch_1"}))
+    m.rollback_to(entry.id)
+
+    recorded = m.get_entries()[0].action
+    assert recorded.input == {"amount": 5}
+    assert recorded.output == {"chargeId": "ch_1"}
+    assert verify_chain([_entry_dict(e) for e in m.get_entries()]) == {"valid": True}
+
+
+def test_the_readme_quick_start_runs() -> None:
+    """The Python block under "Python — same scenario" in the README, as it is printed."""
+    readme = Path(__file__).resolve().parents[2] / "README.md"
+    if not readme.exists():
+        pytest.skip("the repository README is not next to this package")
+    text = readme.read_text(encoding="utf-8")
+    section = text.split("### Python — same scenario", 1)[1]
+    block = section.split("```python\n", 1)[1].split("```", 1)[0]
+    assert "verify_chain(chain) == {\"valid\": True}" in block
+
+    exec(compile(block, "README.md (Python quick start)", "exec"), {"__name__": "readme"})
 
 
 def test_rollback_to_unknown_id_raises_entry_not_found() -> None:

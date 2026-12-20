@@ -13,9 +13,27 @@ Thanks for your interest in contributing to the Model Action Protocol.
 
 ```bash
 npm run dev    # Watch mode for TypeScript compilation
-npm test       # Run the test suite
+npm test       # Run the TypeScript test suite
 npm run build  # Build for production
 ```
+
+The Python implementation lives in `python/`:
+
+```bash
+cd python
+python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
+
+A change to hashing, canonicalization or the wire models must keep both
+implementations in step. Three checks hold them to that, and CI runs all of
+them:
+
+- `spec/fixtures/v0.1/` — frozen ledgers. Never edit them.
+- `spec/vectors/v0.1/canonicalization.json` — RFC 8785 vectors both test
+  suites read. Add a row when you find a value the two could disagree on.
+- `npm run build && PYTHON=python/.venv/bin/python npm run test:differential`
+  — each implementation writes random ledgers and the other verifies them.
 
 ## Pull Requests
 
@@ -37,7 +55,7 @@ Open an issue with:
 
 - TypeScript strict mode
 - Zod for runtime validation
-- No external dependencies beyond `ai` and `zod`
+- Runtime dependencies stay at `canonicalize` and `zod` (`ai` is a peer dependency, used only through the `generateText` you pass in)
 
 ## License
 

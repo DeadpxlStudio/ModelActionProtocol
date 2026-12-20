@@ -3,6 +3,7 @@
 **Version:** 0.1.0
 **Status:** Draft
 **Last updated:** 2026-04-25
+**Errata:** 2026-12-19 — four clarifications, listed in Appendix B. The wire format and every hash are unchanged.
 
 ---
 
@@ -215,12 +216,12 @@ JCS specifies, among other rules:
 - Strings are encoded per RFC 8259 with control characters escaped.
 - `null` is emitted only where the data model requires a `null` value.
 
-Implementations **MUST** use a JCS-conforming library:
-
-- TypeScript / JavaScript: the `canonicalize` package on npm.
-- Python: the `jcs` package on PyPI.
-
-Implementations **MUST NOT** roll their own canonicalization.
+Implementations **MUST** produce the output RFC 8785 specifies, byte for
+byte, and **MUST** pass every normative vector in
+`spec/vectors/v0.1/canonicalization.json` (Appendix A). How an implementation
+gets there is its own choice. The TypeScript reference implementation uses
+the `canonicalize` package on npm; the Python reference implementation
+carries its own RFC 8785 serializer. *(Erratum 1.)*
 
 ### 5.1 Optional field handling
 
@@ -228,6 +229,20 @@ When a data model field is marked optional and the value is absent, the field
 **MUST** be omitted entirely from the canonicalized JSON. Implementations
 **MUST NOT** emit `"field": null` to represent an absent optional field, as
 this would cause hash divergence with implementations that omit the field.
+
+### 5.1.1 `null` is a value *(Erratum 3)*
+
+Four fields hold "any JSON value": `ActionRecord.output`,
+`ActionRecord.capturedState`, `snapshots.before` and `snapshots.after`. JSON
+`null` is one of those values. There it is data, not absence: an action with
+`"output": null` and an action with no `output` member canonicalize
+differently and hash differently. Whether a tool that returned nothing is
+recorded with `null` or with no `output` member is the writer's choice: the
+TypeScript reference executor omits the member for `undefined`, and the
+Python reference integration writes `null` for `None`.
+
+An implementation that reads a ledger **MUST** keep that distinction when it
+writes or re-hashes it. §5.1 governs every other optional field.
 
 ### 5.2 Worked example — canonicalization
 
@@ -242,6 +257,21 @@ JCS-canonical output (single line, lexicographic key order):
 ```
 {"input":{"amount":100,"reason":"duplicate"},"output":{"ok":true},"tool":"issueRefund"}
 ```
+
+### 5.3 Numbers *(Erratum 2)*
+
+A JSON number in MAP is an IEEE 754 double-precision value, as RFC 8785 §3.1
+requires, and is serialized as the double it denotes. Two ranges are where
+serializers most often disagree, and the vectors cover both: magnitudes
+below 1e-4, and magnitudes from 2^53 up to 1e21.
+
+A value that no double can express is outside the wire format. NaN and the
+infinities **MUST** be rejected. An integer that a double cannot hold
+exactly, such as a 64-bit identifier, **SHOULD** be carried as a string. What
+an implementation does when it is handed such an integer anyway is not
+specified by v0.1, and the reference implementations differ: JavaScript
+rounds it to the nearest double, Python refuses it. The `outsideDomain` rows
+of the vectors record this.
 
 ---
 
@@ -478,6 +508,16 @@ the storage or transport layer; conformance fixtures include payloads up to
 specify limits if signature overhead or transparency-log inclusion proofs
 make unbounded entries impractical.
 
+v0.1 specifies no maximum nesting depth either *(Erratum 5, informative)*.
+Readers differ in how deep a value they can take: a recursive canonicalizer
+stops where its stack ends, and some JSON readers stop at a fixed depth
+(pydantic's, which reads an exported ledger in Python in one call, at 200
+levels).
+A ledger that holds a deeply nested value can therefore verify in one
+implementation and fail to load in another. Writers are advised to keep
+recorded values shallow. The TypeScript reference implementation records no
+new value nested deeper than 64 levels; the Python one sets no bound.
+
 ### 10.4 Hash agility
 
 This specification fixes SHA-256 and JCS for v0.x. A future major version
@@ -502,7 +542,8 @@ beyond v1.x.
 ### 11.2 Informative
 
 - **canonicalize** (npm) — JCS implementation for JavaScript/TypeScript.
-- **jcs** (PyPI) — JCS implementation for Python.
+- **ECMA-262** — `Number::toString`, the number serialization RFC 8785
+  adopts (§7.1.12.1 in the edition RFC 8785 cites).
 
 ---
 
@@ -520,6 +561,48 @@ correct index. Fixtures are:
   fresh `ACTIVE` entries.
 - `learning-patterns.json` — a ledger plus expected pattern fingerprints
   (see §6.3) for `LearningEngine` conformance.
+- `edge-cases.json` — non-ASCII text, nested state, empty payloads and a
+  large payload. *(Erratum 4: present since 0.1.0, missing from this
+  list.)*
 
 The directory contents are immutable. Fixture changes belong in a new
 `spec/fixtures/v0.x/` directory and a corresponding spec version bump.
+
+### Canonicalization vectors
+
+`spec/vectors/v0.1/canonicalization.json` pins canonical forms and hashes
+for values the fixtures do not reach. Its `numbers`, `documents` and
+`entries` rows are normative: a conforming implementation **MUST** reproduce
+every `canonical`, `stateHash` and `hash` value in them. Its `outsideDomain`
+rows are informative (§5.3). `spec/vectors/README.md` describes the file.
+
+---
+
+## Appendix B — Errata
+
+Dated 2026-12-19. None of these changes what a conforming implementation
+writes for input inside the wire format. Ledgers and fixtures produced by a
+conforming implementation are unaffected, and the version stays 0.1.0.
+
+1. **§5, §11.2 — the library mandate.** §5 required the `jcs` package for
+   Python and forbade implementing canonicalization directly. The Python
+   reference implementation has never used `jcs`. The requirement is now the
+   output: RFC 8785, byte for byte, held by shared vectors.
+2. **§5.3 — the number domain.** Added. RFC 8785 always required the
+   ECMAScript number form; the Python reference implementation did not
+   produce it for magnitudes from 1e-9 up to 1e-4 or from 2^53 up to 1e21
+   until `model-action-protocol` 0.1.3. It also sorted object keys by code point, where RFC 8785 sorts by
+   UTF-16 code unit; the two orders can differ only when one object has a
+   key holding a character outside the Basic Multilingual Plane and another
+   holding a character from U+E000 to U+FFFF.
+   A ledger written by an earlier Python release that holds such a number or
+   such keys in an action or a critic's result does not verify under a
+   conforming implementation. Where only the state holds one, the chain
+   verifies and the snapshot no longer matches its state hash.
+3. **§5.1.1 — `null` and absence.** Added. The frozen fixtures already hold
+   `"output": null`; the Python reference implementation dropped it when
+   reading a ledger into its models until 0.1.3.
+4. **Appendix A — the fixture list.** `edge-cases.json` was missing from it.
+   The canonicalization vectors are added.
+5. **§10.3 — nesting depth.** A note added: v0.1 sets no limit, readers
+   differ, and writers are advised to keep values shallow. Informative.

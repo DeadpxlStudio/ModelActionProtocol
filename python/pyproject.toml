@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "model-action-protocol"
-version = "0.1.2"
+version = "0.1.3"
 description = "MAP (Model Action Protocol) — verifiable provenance, self-healing critique, and state rollback for autonomous AI agents"
 readme = "README.md"
 license = "MIT"
@@ -43,6 +43,7 @@ all = [
 ]
 dev = [
   "pytest>=8.0",
+  "tomli>=1.1; python_version < '3.11'",
   "hypothesis>=6.100",
   "ruff>=0.7",
   "mypy>=1.13",

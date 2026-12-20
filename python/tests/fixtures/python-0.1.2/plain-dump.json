@@ -1,0 +1,114 @@
+{
+  "writtenBy": "model-action-protocol 0.1.2",
+  "how": "[json.loads(e.model_dump_json()) for e in ledger.get_entries()]",
+  "entries": [
+    {
+      "id": "00000000-0000-4000-8000-000000000000",
+      "sequence": 0,
+      "timestamp": "2026-04-26T00:00:00.000Z",
+      "action": {
+        "tool": "ping",
+        "input": {},
+        "output": null,
+        "reversalStrategy": null,
+        "capturedState": null
+      },
+      "stateBefore": "2bfd14f43d17fc7cea24e0917a8879b4b2f880b8baeec1b9d90fbaad655e71bd",
+      "stateAfter": "2bfd14f43d17fc7cea24e0917a8879b4b2f880b8baeec1b9d90fbaad655e71bd",
+      "snapshots": {
+        "before": {
+          "n": 1
+        },
+        "after": {
+          "n": 1
+        }
+      },
+      "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "b7004dac9c0be3cb37bd71549699bd7646a413cea9909ca1a96aab77db6edac9",
+      "critic": {
+        "verdict": "PASS",
+        "reason": "ok",
+        "correction": null,
+        "cost": null
+      },
+      "status": "ACTIVE",
+      "approval": null,
+      "agentId": null,
+      "parentEntryId": null,
+      "lineage": null,
+      "stateVersion": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "sequence": 1,
+      "timestamp": "2026-04-26T00:00:00.000Z",
+      "action": {
+        "tool": "set",
+        "input": {
+          "x": 1
+        },
+        "output": {
+          "ok": true
+        },
+        "reversalStrategy": null,
+        "capturedState": null
+      },
+      "stateBefore": "2bfd14f43d17fc7cea24e0917a8879b4b2f880b8baeec1b9d90fbaad655e71bd",
+      "stateAfter": "363379742f80b51bdb9206579af7754911543079b9399cb3fc315fb199f476e8",
+      "snapshots": {
+        "before": {
+          "n": 1
+        },
+        "after": {
+          "n": 2
+        }
+      },
+      "parentHash": "b7004dac9c0be3cb37bd71549699bd7646a413cea9909ca1a96aab77db6edac9",
+      "hash": "4d061865158a178e6a561829ea97251d3fdb663205c9827dc2b0a66c5d945889",
+      "critic": {
+        "verdict": "PASS",
+        "reason": "ok",
+        "correction": null,
+        "cost": null
+      },
+      "status": "ACTIVE",
+      "approval": null,
+      "agentId": null,
+      "parentEntryId": null,
+      "lineage": null,
+      "stateVersion": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 2,
+      "timestamp": "2026-04-26T00:00:00.000Z",
+      "action": {
+        "tool": "read",
+        "input": {},
+        "output": null,
+        "reversalStrategy": null,
+        "capturedState": null
+      },
+      "stateBefore": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "stateAfter": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "snapshots": {
+        "before": null,
+        "after": null
+      },
+      "parentHash": "4d061865158a178e6a561829ea97251d3fdb663205c9827dc2b0a66c5d945889",
+      "hash": "8d5b15451fc0e33ecdf74731f620b89674165ad6d3b252af539c07d40ee4abaf",
+      "critic": {
+        "verdict": "PASS",
+        "reason": "ok",
+        "correction": null,
+        "cost": null
+      },
+      "status": "ACTIVE",
+      "approval": null,
+      "agentId": null,
+      "parentEntryId": null,
+      "lineage": null,
+      "stateVersion": null
+    }
+  ]
+}

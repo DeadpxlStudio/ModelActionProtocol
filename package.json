@@ -1,6 +1,6 @@
 {
   "name": "@model-action-protocol/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MAP (Model Action Protocol) — Cryptographic provenance, self-healing, and state rollback for autonomous AI agents",
   "type": "module",
   "main": "dist/index.js",
@@ -33,6 +33,7 @@
     "test": "vitest",
     "test:fixtures": "vitest run src/__tests__/conformance.test.ts",
     "test:python-output-conformance": "vitest run src/__tests__/python-output-conformance.test.ts",
+    "test:differential": "node scripts/differential.mjs",
     "generate-fixtures": "tsx scripts/generate-fixtures.ts",
     "build:cli": "npm run build --workspace=@model-action-protocol/cli",
     "dev:verifier": "npm run dev --workspace=verifier",

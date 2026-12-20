@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,9 @@ import pytest
 
 from map import (
     GENESIS_HASH,
+    LedgerEntry,
+    ValidationError,
+    canonical_str,
     compute_entry_hash,
     state_hash,
     verify_chain,
@@ -83,6 +87,24 @@ def test_fixture_state_hashes_match_snapshots(name: str) -> None:
     for entry in fx["entries"]:
         assert entry["stateBefore"] == state_hash(entry["snapshots"]["before"])
         assert entry["stateAfter"] == state_hash(entry["snapshots"]["after"])
+
+
+@pytest.mark.parametrize("name", LEDGER_FIXTURES)
+def test_fixture_is_unchanged_by_the_models(name: str) -> None:
+    """Reading an entry into ``LedgerEntry`` and dumping it gives the entry back.
+
+    The README verifies a ledger with ``model_dump(by_alias=True,
+    exclude_none=True)`` followed by ``verify_chain``. ``flagged-halt.json``
+    and ``learning-patterns.json`` hold ``"output": null``; a dump that drops
+    it changes the entry's hash.
+    """
+    fx = _load(name)
+    dumped = [
+        LedgerEntry.model_validate(entry).model_dump(by_alias=True, exclude_none=True)
+        for entry in fx["entries"]
+    ]
+    assert canonical_str(dumped) == canonical_str(fx["entries"])
+    assert verify_chain(dumped) == {"valid": True}
 
 
 # ─── Negative tests — mutation detection ────────────────────────────────────
@@ -255,3 +277,62 @@ def test_learning_fingerprints_match_documented_formula() -> None:
 def test_fixture_directory_contains_documented_files() -> None:
     found = sorted(p.name for p in FIXTURES_DIR.glob("*.json"))
     assert found == sorted(LEDGER_FIXTURES)
+
+
+# ─── Canonicalization vectors (SPEC.md §5) ──────────────────────────────────
+# spec/vectors/v0.1/canonicalization.json holds RFC 8785's own samples plus
+# the number ranges where Python's repr() and ECMAScript lay digits out
+# differently. The TS conformance test reads the same file; the frozen
+# fixtures alone do not reach those ranges.
+
+VECTORS = json.loads(
+    (
+        Path(__file__).resolve().parent.parent.parent
+        / "spec"
+        / "vectors"
+        / "v0.1"
+        / "canonicalization.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("row", VECTORS["numbers"], ids=lambda r: r["ieee"])
+def test_vector_number_serialization(row: dict[str, Any]) -> None:
+    (value,) = struct.unpack(">d", bytes.fromhex(row["ieee"]))
+    assert canonical_str(value) == row["canonical"], row
+
+
+@pytest.mark.parametrize("row", VECTORS["documents"], ids=lambda r: r["name"])
+def test_vector_document_canonical_form_and_state_hash(row: dict[str, Any]) -> None:
+    value = json.loads(row["json"])
+    assert canonical_str(value) == row["canonical"]
+    assert state_hash(value) == row["stateHash"]
+
+
+def test_vector_entry_chain_hashes() -> None:
+    entries = VECTORS["entries"]
+    chain = entries["chain"]
+    assert chain[0]["stateBefore"] == state_hash(entries["snapshots"]["before"])
+    assert chain[0]["stateAfter"] == state_hash(entries["snapshots"]["after"])
+    for entry in chain:
+        assert entry["hash"] == compute_entry_hash(
+            entry["sequence"],
+            entry["action"],
+            entry["stateBefore"],
+            entry["stateAfter"],
+            entry["parentHash"],
+            entry["critic"],
+        )
+    assert verify_chain(chain) == {"valid": True}
+
+
+@pytest.mark.parametrize("row", VECTORS["outsideDomain"], ids=lambda r: r["name"])
+def test_vector_outside_rfc8785_domain(row: dict[str, Any]) -> None:
+    """Input RFC 8785 §3.1 excludes. Pins what this implementation does with it."""
+    expected = row["python"]
+    value = json.loads(row["json"])
+    if "error" in expected:
+        with pytest.raises(ValidationError):
+            canonical_str(value)
+    else:
+        assert canonical_str(value) == expected["canonical"]

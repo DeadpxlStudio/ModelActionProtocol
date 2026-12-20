@@ -8,10 +8,12 @@ MCP gave Claude the hands. MAP gives Claude the receipt.
 [![Spec v0.1](https://img.shields.io/badge/spec-v0.1.0%20frozen-blue.svg)](spec/SPEC.md)
 [![PyPI](https://img.shields.io/pypi/v/model-action-protocol?label=PyPI&color=informational)](https://pypi.org/project/model-action-protocol/)
 [![npm](https://img.shields.io/npm/v/@model-action-protocol/core?label=npm&color=informational)](https://www.npmjs.com/package/@model-action-protocol/core)
-[![Tests](https://img.shields.io/badge/tests-254%20passing-brightgreen.svg)]()
+[![CI](https://github.com/DeadpxlStudio/ModelActionProtocol/actions/workflows/ci.yml/badge.svg)](https://github.com/DeadpxlStudio/ModelActionProtocol/actions/workflows/ci.yml)
 [![JCS RFC 8785](https://img.shields.io/badge/canonicalization-JCS%20RFC%208785-purple.svg)](https://www.rfc-editor.org/rfc/rfc8785)
 
-> **MAP v0.1 spec is frozen.** Wire format, JCS canonicalization, and conformance fixtures are immutable at [spec v0.1.0](spec/SPEC.md). Two reference implementations conform: TypeScript (`@model-action-protocol/core`, npm) and Python (`model-action-protocol`, PyPI). A ledger written in either language verifies byte-identical in the other — pinned by 6 frozen conformance fixtures.
+> **MAP v0.1 spec is frozen.** Wire format, JCS canonicalization, and conformance fixtures are immutable at [spec v0.1.0](spec/SPEC.md). Two reference implementations conform: TypeScript (`@model-action-protocol/core`, npm) and Python (`model-action-protocol`, PyPI). A ledger written in either language verifies in the other, for the values RFC 8785 covers. Three things hold them to that: 6 frozen fixtures, a shared set of [RFC 8785 vectors](spec/vectors/v0.1/canonicalization.json), and a differential test in CI where each implementation verifies random ledgers the other just wrote.
+
+> **What v0.1 is.** A tamper-evident log of one agent's actions, with a critic and rollback. **What it isn't yet:** nothing is signed, and who acted, when, and who approved sit outside the hash ([spec §6.2](spec/SPEC.md)). Multi-agent identity and human approval are data shapes in v0.1, not features; sections 5 and 6 below say exactly where the line is, and the [roadmap](ROADMAP.md) says what comes next.
 
 ---
 
@@ -21,11 +23,13 @@ Paste your agent's ledger into the **MAP Verifier** and see what happened — ev
 
 **Web verifier:** [`verify.modelactionprotocol.org`](https://verify.modelactionprotocol.org)
 
-**CLI:**
+**CLI** (not on npm yet; run it from a clone):
 ```bash
-npx -p @model-action-protocol/cli map verify ./agent.ledger.json
+git clone https://github.com/DeadpxlStudio/ModelActionProtocol.git && cd ModelActionProtocol
+npm install && npm run build && npm run build:cli
+node packages/cli/bin/map.js verify ./agent.ledger.json
 # or pipe a ledger from your agent:
-your-agent | jq '.ledger' | npx -p @model-action-protocol/cli map verify -
+your-agent | jq '.ledger' | node packages/cli/bin/map.js verify -
 ```
 
 Don't have a ledger yet? [Try the conformance sample](https://verify.modelactionprotocol.org/?url=https://raw.githubusercontent.com/DeadpxlStudio/ModelActionProtocol/main/spec/fixtures/v0.1/pass-only-3-actions.json) — or [a tampered version](https://verify.modelactionprotocol.org/?url=https://raw.githubusercontent.com/DeadpxlStudio/ModelActionProtocol/main/apps/verifier/public/sample-tampered.ledger.json) (can you spot the corruption?).
@@ -38,13 +42,14 @@ Workspace monorepo. Two reference implementations of the spec, plus the verifier
 
 | Path | What it is | Published as |
 |---|---|---|
-| `spec/` | Frozen v0.1 wire-format spec + 6 conformance fixtures | — (canonical) |
+| `spec/` | Frozen v0.1 wire-format spec, 6 conformance fixtures, canonicalization vectors | — (canonical) |
 | `src/` (root) | TS reference impl — `MAP` class, ledger, critic, tool builders | `@model-action-protocol/core` (npm) |
 | `python/` | Python reference impl — `Map` orchestrator, ledger, critic, reverser registry | `model-action-protocol` (PyPI) |
-| `packages/cli/` | `map verify` CLI (and, soon, `map mcp wrap`) | `@model-action-protocol/cli` (npm) |
+| `packages/cli/` | `map verify` CLI | not published yet; run from a clone |
 | `apps/verifier/` | Hosted web verifier (Next.js) | runs at `verify.modelactionprotocol.org` |
 | `examples/tools-stripe/` | Reference tool integration | — |
 | `scripts/generate-fixtures.ts` | Regenerates the v0.1 conformance fixtures (run once at freeze) | — |
+| `scripts/differential.mjs`, `python/scripts/differential.py` | Cross-language differential test: each implementation verifies random ledgers the other writes (`npm run test:differential`) | — |
 
 ```bash
 # install TS workspaces (core + cli + verifier)
@@ -88,15 +93,21 @@ Every agent action is logged to an append-only, SHA-256 hash-chained ledger:
 - Tamper-evident — change one entry, all subsequent hashes break
 - Exportable as JSON for audit compliance
 - Chain verification in one call
+- Once a tool has run there is an entry for it, whatever it returned and whatever the critic did. An output or a verdict holding a value the ledger does not record as it is (`NaN`, `Infinity`, a BigInt, a cycle, nesting deeper than 64 levels) is written in reduced form and FLAGGED, and the run stops unless `pauseOnFlag` is `false`. So is a call after which the connected state can no longer be read, or holds a BigInt, a cycle or nesting that deep. The exception is a store that fails: one that refuses the write (`execute()` throws, and the action is not in the ledger) or never answers it (`execute()` does not settle, so give the store's client a timeout)
+- A call MAP could not record does not run. If the connected state cannot be read or recorded before a call, `execute()` throws and the tool is not called. A call that names a tool nobody registered throws the same way. Neither leaves an entry. Input the ledger cannot hold is refused, with a FLAGGED entry
+- The ledger holds JSON copies, taken when it is given a value. What is hashed is what a store holds (a `Date` is its ISO string, a `Map` an empty object, and in the connected state a number that is not finite is `null`, with no flag), and nothing done to the original afterwards changes an entry. The critic and the reversers are handed JSON copies too, so a critic rule gets a `Date` as a string: parse it before comparing, because a string compared with a `Date` is `false` both ways and the rule would pass. The exception is an output JSON cannot hold, the reduced and FLAGGED case above: the critic is handed the tool's own object, and the reduced form is made when the entry is written
+- Calls on one MAP must not overlap, with each other or with a rollback. Each call is recorded when its critic answers, which need not be the order the tools ran in, and a rollback reverses in the order of the record
 
 ### 2. Self-Healing Critic Loop
 
-After every action, a fast critic model reviews the result:
+After every tool call that returns, the critic you pass in reviews the result:
 - **PASS** — Action is correct, continue
-- **CORRECTED** — Error detected, auto-fixed, both logged
+- **CORRECTED** — Error detected. The critic's correction goes through the same gate as any tool call, and both are logged. The correction is not sent back to the critic: MAP records it as PASS, "Auto-correction applied". With `autoCorrect: false` the correction is recorded and not applied, and the run stops for a person
 - **FLAGGED** — Dangerous action, execution halts for human review
 
-Uses tiered model routing: expensive model executes, cheap model critiques.
+In the TypeScript executor every critic fails closed, a hand-written one included: one that throws, returns something that is not a verdict, or says CORRECTED without a correction is recorded as FLAGGED. So is a result that is not the protocol's `CriticResult` to the letter: a `correction` with anything but `tool` and `input`, a `cost` with a member the spec does not name, a token count or a latency that is not a whole number of 0 or more (round a `performance.now()` difference). And so is a correction that names `ROLLBACK`, the ledger's own name. The critic is not asked about a call that was refused, a tool that threw, a held ESCALATE call, or a call after which the state could not be recorded: MAP flags those itself.
+
+The critic is a function you supply: `createRuleCritic` for deterministic rules, `createLLMCritic` for a model, `createTieredCritic` to route each action to one of three critics by risk. MAP itself calls no model.
 
 ### 3. Reversal Schema (COMPENSATE / RESTORE / ESCALATE)
 
@@ -104,9 +115,43 @@ Every MAP-compliant tool declares how its actions can be reversed:
 
 | Strategy | When | How Rollback Works | Limitations |
 |----------|------|-------------------|-------------|
-| **COMPENSATE** | Systems that don't allow hard deletes (ERPs, accounting) | Dispatch a compensating action (e.g., credit memo for duplicate invoice) | Matches how regulated industries already work (banks post reversing entries, ERPs issue credit memos). The strongest strategy. |
+| **COMPENSATE** | Systems that don't allow hard deletes (ERPs, accounting) | Runs the tool's compensating action, `tool.compensate(input, output)` (e.g., credit memo for duplicate invoice) | Matches how regulated industries already work (banks post reversing entries, ERPs issue credit memos). The strongest strategy. |
 | **RESTORE** | CRUD APIs with GET + PUT | Captures state before write via `tool.capture()`, pushes original state back on rollback via `tool.restore()` | **Concurrent modification risk:** if another process modifies the same record between action and rollback, restore blindly overwrites their changes (last-write-wins). Best for single-writer environments. |
 | **ESCALATE** | Irreversible actions (wire transfers, emails, deploys) | Intercepts before execution — the tool never runs without human approval | Not a rollback strategy. This is a prevention gate. The correct answer for actions that genuinely cannot be undone. |
+
+**How a rollback runs:**
+
+- One rollback of a ledger runs at a time. A second call while the first is still running throws.
+- The entries of a rollback are fixed when it starts: the target and every later entry still active. Reversers run newest entry first, oldest last.
+- A rollback that cannot finish does not start. Every affected entry is checked first, and one recorded as RESTORE or COMPENSATE with nothing to reverse it makes the rollback throw before any reverser runs.
+- Once every reverser has run, the connected state is set back to the snapshot from before the target (your `setState`), and then the ledger is written: a ROLLBACK entry, and each entry of the rollback marked ROLLED_BACK, whether it had a reverser or not. `rollback:complete` is emitted last.
+- If a reverser fails, the rollback stops and throws `RollbackError`. The ledger is left exactly as it was: nothing is marked rolled back and no rollback entry is written. A rollback that failed this way leaves no trace in the ledger.
+- Reversers that ran have changed the outside world, and MAP can't take that back. `error.reversed` lists every entry whose reversal is done: in this attempt, or in an earlier one you passed as `skip`. The ledger still shows those entries active, so a plain retry reverses them again; pass the list to skip them:
+
+  ```typescript
+  import { RollbackError } from '@model-action-protocol/core';
+
+  try {
+    await map.rollbackTo(entry.id);
+  } catch (error) {
+    if (!(error instanceof RollbackError)) throw error;
+    // Fix what failed, then finish without refunding anything twice.
+    // If this attempt fails too, its error.reversed includes the first one's.
+    await map.rollbackTo(entry.id, { skip: error.reversed });
+  }
+  ```
+
+- MAP cannot tell whether a reverser that threw took effect first (a refund issued, then a timeout reading the reply). That entry, `error.entryId`, is not in `error.reversed`. Check, and add its id to `skip` if it did. Write reversers that are safe to run twice (an idempotency key, or a check before acting) and the question goes away.
+- If every reverser ran and the connected state then could not be set back (`error.phase === "state"`: your `setState` threw), or the ledger could not be written (`error.phase === "record"`: the store was down), rolling back again with `skip: error.reversed` finishes the rollback and runs no reverser twice. The state is set back again on the retry, to the same snapshot. A store that fails part-way through the write is the one failure that leaves a trace: that attempt's ROLLBACK entry can already be in the ledger, with some entries marked. The target is still active, and the retry writes its own ROLLBACK entry and marks the rest, the first attempt's entry among them.
+- An entry already marked rolled back is never reversed again.
+- An action that runs on the same MAP while a rollback is in flight is not part of that rollback: it stays active and is not reversed. The connected state is still set to the snapshot from before the target, so don't run actions on a MAP while it is rolling back.
+- Rollback trusts the ledger it is given: your reversers receive copies of the stored `capturedState`, `input` and `output`, as they are. On a ledger loaded from storage, call `map.verifyIntegrity()` before rolling back.
+- A tool that declares a reversal only runs if MAP has what it needs to carry it out. `addTool` refuses a tool that declares RESTORE without `capture()` and `restore()`, COMPENSATE without `compensate()`, or a strategy that is none of the three, and one that has a `compensate()` or a `restore()` and declares nothing. A RESTORE tool whose `capture()` throws, returns `undefined`, or returns anything but plain JSON does not run. That is a value the ledger does not record (a number that is not finite, a BigInt, a cycle, nesting deeper than 64 levels), and one JSON would change (a `Date`, a `Map`, a `Set`, a class instance): what `capture()` returns is copied as JSON before the tool runs, `restore()` is given that copy, and it would be handed something `capture()` never returned. Return `null` when there was no prior state, and convert the rest yourself (`date.toISOString()`, `Object.fromEntries(map)`).
+- Input is checked against the tool's schema before `capture()` or `execute()` sees it, and before an ESCALATE call is held for approval. An input with a member named `__proto__`, at any depth, is refused before the schema reads it: a schema that keeps unknown keys would make it the prototype of what the tool receives.
+- The ledger records the input as the schema read it (for a plain `z.object`: defaults filled in, unknown keys dropped), as a JSON copy taken just before `execute()` runs, so what a `capture()` did to the input is in it. On rollback `compensate(input, output)` is given that record, and nothing is read through the schema again. When the schema's reading is plain JSON, `execute` and `compensate` see the same input. When JSON would change it (the schema made a `Date`, a `Set` or a BigInt of something), the record keeps the input as it was sent, and that is what `compensate` gets.
+- A tool that throws is recorded as FLAGGED. A RESTORE tool may have written before it threw, so its entry keeps the state captured before the call and a rollback puts it back. A COMPENSATE tool that threw has no output to compensate with: its entry declares nothing to reverse, and someone has to look.
+
+> **Python v0.1 is narrower.** `rollback_to` has the same order and the same all-or-nothing rule, but only `@reversible` and `@restore` tools have a reverser. An entry from a `@compensate` or `@escalate` tool makes `rollback_to` raise `ReversalFailed` and change nothing in the ledger. It finds that out when it reaches the entry, after reversing the newer ones, and it has no `skip`: a retry runs every reverser again, so write Python reversers to be idempotent. `@restore` does not call `capture` for you, and `@escalate` does not stop the function from running: Python v0.1 records actions, it does not execute them. Details in [`python/README.md`](python/README.md).
 
 **What rollback can't do:**
 
@@ -121,13 +166,16 @@ MAP makes rollback **possible and structured** for the majority of agent actions
 Revert to any prior point in the ledger:
 - The rollback itself is logged to the provenance chain
 - Rollback doesn't delete history — it preserves the full chain and adds a revert entry
-- For RESTORE tools, rollback calls `tool.restore()` against the external system — not just in-memory snapshot restoration
+- Rollback reaches the external system, not just the in-memory snapshot: `tool.restore()` for RESTORE tools, `tool.compensate()` for COMPENSATE tools
+- A reversal that fails throws and leaves the ledger untouched
 
 ### 5. Multi-Agent Provenance (KYA — Know Your Agent)
 
-When fleets of agents work simultaneously, MAP tracks everything:
+> **v0.1 status: data shapes, not enforcement.** The types below are in the spec and are carried through serialization. Nothing in v0.1 issues, signs or checks them. `credentialHash` and a grant's `hash` are fields you fill in. The runtimes do not set `agentId`, `parentEntryId` or `lineage` on entries; your code does. And all of these sit outside the entry hash, so they can be changed without breaking the chain. Signed entries, enforced identity and handoffs between agents' ledgers are the v0.2 work in the [roadmap](ROADMAP.md).
 
-**Agent Identity** — every agent has a cryptographic identity:
+The shapes for a fleet of agents working at once:
+
+**Agent Identity** — who an agent is and who owns it:
 ```typescript
 {
   agentId: string;
@@ -147,7 +195,7 @@ When fleets of agents work simultaneously, MAP tracks everything:
   constraints: {};           // e.g., max amount, time window
   expiresAt?: string;        // when this grant expires
   parentGrantId?: string;    // delegation chain
-  hash: string;              // tamper-evident
+  hash: string;              // set by the issuer; not checked in v0.1
 }
 ```
 
@@ -164,13 +212,15 @@ When fleets of agents work simultaneously, MAP tracks everything:
 }
 ```
 
-Every ledger entry carries `agentId`, `parentEntryId`, and `lineage[]` — the full chain from root agent to the action.
+A ledger entry can carry `agentId`, `parentEntryId`, and `lineage[]` — the chain from root agent to the action.
 
 ### 6. Human-on-the-Loop Approval
 
-Corrections can require human sign-off before proceeding:
+> **v0.1 status: a field and a gate, not a workflow.** In TypeScript, an ESCALATE tool stops before it runs and logs a FLAGGED entry that says it is waiting for approval; that holds whether the agent or the critic asked for the tool. (Python v0.1 records actions and does not gate them.) Entries have an `approval` field with the three states below. Neither implementation has a call that approves or rejects yet, and `approval` sits outside the entry hash. Approvals as signed ledger entries are v0.2 work.
+
+The three states:
 - `pending` → action awaits review
-- `approved` → human confirmed, logged to chain
+- `approved` → human confirmed
 - `rejected` → human rejected, rollback required
 
 Approval is a separate concern from entry status — clean separation.
@@ -197,21 +247,21 @@ MCP defines how agents read the world. MAP defines how agents safely write to it
 npm install @model-action-protocol/core
 ```
 
-**Requirements:** Node.js 20+, TypeScript 5.7+. Current version: **0.2.0** (breaking change from 0.1.x — JCS canonicalization adopted; see [CHANGELOG](CHANGELOG.md)).
+**Requirements:** Node.js 20+, TypeScript 5.7+. Version in this repository: **0.3.0** (rollback now runs compensating actions and throws when a reversal fails; see [CHANGELOG](CHANGELOG.md)). The npm badge above shows what is published.
 
 ### Python
 
 ```bash
 pip install model-action-protocol
 # or with extras:
-pip install "model-action-protocol[anthropic,sqlite,postgres,fastapi]"
+pip install "model-action-protocol[anthropic,postgres,fastapi]"   # SQLite needs no extra
 ```
 
-**Requirements:** Python 3.10+. Current version: **0.1.0**. See [`python/README.md`](python/README.md) and [`python/DESIGN.md`](python/DESIGN.md). Walkthrough: [`python/examples/quickstart.ipynb`](python/examples/quickstart.ipynb). HTTP demo: [`python/examples/fastapi_app/`](python/examples/fastapi_app/).
+**Requirements:** Python 3.10+. Version in this repository: **0.1.3**; the PyPI badge above shows what is published. See [`python/README.md`](python/README.md) and [`python/DESIGN.md`](python/DESIGN.md). Walkthrough: [`python/examples/quickstart.ipynb`](python/examples/quickstart.ipynb). HTTP demo: [`python/examples/fastapi_app/`](python/examples/fastapi_app/).
 
 ### Specification
 
-The wire format is defined in [`spec/SPEC.md`](spec/SPEC.md). Both implementations conform. Conformance fixtures live at [`spec/fixtures/v0.1/`](spec/fixtures/v0.1/) — immutable, version-bumped only via a new spec release.
+The wire format is defined in [`spec/SPEC.md`](spec/SPEC.md). Both implementations conform. Conformance fixtures live at [`spec/fixtures/v0.1/`](spec/fixtures/v0.1/) — immutable, version-bumped only via a new spec release. Canonicalization vectors live at [`spec/vectors/v0.1/`](spec/vectors/v0.1/).
 
 ---
 
@@ -294,7 +344,9 @@ const critic = createRuleCritic([
 
 // 2. Initialize MAP
 const map = new MAP(
-  { executor: 'claude-sonnet-4.6', critic: 'claude-haiku-4.5' },
+  // Labels for your own records: MAP calls neither model. The critic that
+  // runs is the function you pass in.
+  { executor: 'claude-opus-5-5', critic: 'claude-haiku-5-5' },
   critic
 );
 
@@ -381,7 +433,7 @@ For a full narrated walkthrough — including LearningEngine, persistent stores,
 MAP's claim isn't "we have a TypeScript library and a Python library." It's that **the wire format is the spec, both implementations conform, and ledgers are byte-identical across them**. The proof is in [`spec/SPEC.md` §6.4](spec/SPEC.md) — a worked example with a hand-computed SHA-256 that an automated test on each side asserts equality against.
 
 ```typescript
-// TypeScript — Open Source/src/snapshot.ts
+// TypeScript — src/snapshot.ts
 import { computeEntryHash, sha256, serializeState } from "@model-action-protocol/core";
 
 const stateHash = sha256(serializeState(null));
@@ -410,13 +462,20 @@ entry_hash = compute_entry_hash(
 # → "25d29bc25a183ebdb29b70b6a03ed2ad8d31033d1fb6347f656b21d7e9efb650"
 ```
 
-Six frozen v0.1 fixtures (in [`spec/fixtures/v0.1/`](spec/fixtures/v0.1/)) cover the cases that historically break cross-language hash protocols: unicode (NFC vs NFD), deep nesting, empty payloads, large payloads, integer-valued floats (RFC 8785 §3.2.2.3 — JS's `JSON.stringify(1.0)` is `"1"`, Python's default `json.dumps(1.0)` is `"1.0"`; we bridge it). Both impls verify all six, and a ledger written in either language verifies in the other.
+Six frozen v0.1 fixtures (in [`spec/fixtures/v0.1/`](spec/fixtures/v0.1/)) cover non-ASCII text, nested state, empty payloads and a large payload. Both implementations verify all six.
+
+The fixtures do not reach everything. Every float in them sits between 0.5 and 99.5, their keys are ASCII, and they hold no decomposed (NFD) string and no integer-valued float (RFC 8785 §3.2.2.3 — JS's `JSON.stringify(1.0)` is `"1"`, Python's default `json.dumps(1.0)` is `"1.0"`; we bridge it). Two more layers cover the rest:
+
+- **[`spec/vectors/v0.1/canonicalization.json`](spec/vectors/v0.1/canonicalization.json)** — RFC 8785's own number and key-sorting samples, NFC against NFD, integer-valued floats, and the ranges where Python's `repr()` and ECMAScript lay the same digits out differently (from 1e-9 up to 1e-4 in magnitude, and from 2^53 up to 1e21). Both test suites read this one file.
+- **`npm run test:differential`** — in CI on every pull request that targets `main`, each implementation writes random ledgers with its own `Ledger` class and the other verifies them. The seed is printed, and a failure names the command that replays it.
+
+**Numbers are JSON numbers.** MAP's wire format holds IEEE 754 doubles, as RFC 8785 §3.1 requires. An integer too large for a double to hold exactly — a 64-bit id, say — loses digits in JavaScript and is refused in Python. Carry such values as strings.
 
 ---
 
 ## The Paved Path: Pre-Built Tool Packages
 
-Instead of writing reversal schemas from scratch, use pre-built MAP-compliant tools. **The first example ships in this repo at [`examples/tools-stripe`](examples/tools-stripe)** — drop it directly into your project while the npm packages get published:
+Instead of writing reversal schemas from scratch, use pre-built MAP-compliant tools. **An example ships in this repo at [`examples/tools-stripe`](examples/tools-stripe)** — copy it into your project:
 
 ```typescript
 // Example pattern — see examples/tools-stripe in this repo for the full implementation
@@ -455,12 +514,7 @@ const wireTransfer = defineEscalateTool({
 });
 ```
 
-**Planned tool packages:**
-- `@model-action-protocol/tools-stripe` — payments, refunds, subscriptions (example included)
-- `@model-action-protocol/tools-salesforce` — CRM operations
-- `@model-action-protocol/tools-netsuite` — ERP/GL operations
-- `@model-action-protocol/tools-hubspot` — marketing automation
-- `@model-action-protocol/tools-aws` — infrastructure operations
+The Stripe example is the only tool integration in this repo. No tool packages are published and none are on the [roadmap](ROADMAP.md); the three builders above are the whole pattern.
 
 ---
 
@@ -471,15 +525,23 @@ import { MAP, createLLMCritic } from '@model-action-protocol/core';
 import { generateText } from 'ai';
 
 const critic = createLLMCritic({
-  model: 'claude-haiku-4.5',
+  // Whatever your generateText takes as `model`: an AI Gateway model id,
+  // or a provider model object such as anthropic('claude-haiku-5-5').
+  model: 'anthropic/claude-haiku-5.5',
   generateText,
 });
 
 const map = new MAP(
-  { executor: 'claude-sonnet-4.6', critic: 'claude-haiku-4.5' },
+  { executor: 'claude-opus-5-5', critic: 'claude-haiku-5-5' },
   critic
 );
 ```
+
+The critic asks the model for one JSON object and reads three things from it: `verdict`, `reason` and `correction`. It fails closed: a reply that is anything else (prose around the object, an unknown verdict, CORRECTED with no correction, a correction with more than a tool and an input, a number the ledger cannot hash such as `1e999` or a 64-bit id, nesting deeper than 64 levels, a correction with a `__proto__` member) or a call that throws is FLAGGED, so a broken critic halts the agent and never approves. The TypeScript and Python critics read a reply by the same rules, and both test suites run the replies in [`spec/vectors/v0.1/critic-replies.json`](spec/vectors/README.md).
+
+The action's data is escaped before it goes into the prompt, so a tool's output cannot close the block it is quoted in. That narrows prompt injection and does not end it: the critic is a model reading text someone else may have written. Gate what cannot be undone with ESCALATE, not with a critic's PASS.
+
+Python: `llm_critic(anthropic.Anthropic(), model="claude-haiku-5-5")` does the same against the Anthropic SDK.
 
 ---
 
@@ -517,8 +579,8 @@ import { createTieredCritic } from '@model-action-protocol/core';
 
 const tieredCritic = createTieredCritic({
   low: learnedCritic,                                                  // μs — learned rules
-  medium: createLLMCritic({ model: 'claude-haiku-4.5', generateText }), // 200ms
-  high: createLLMCritic({ model: 'claude-sonnet-4.6', generateText }),  // 1-2s
+  medium: createLLMCritic({ model: 'anthropic/claude-haiku-5.5', generateText }),  // fast
+  high: createLLMCritic({ model: 'anthropic/claude-sonnet-5.5', generateText }),   // slower, more careful
 });
 ```
 
@@ -587,18 +649,18 @@ map.on((event) => {
     case 'action:complete':    // After execution + logging
     case 'critic:verdict':     // After critic review
     case 'correction:applied': // After auto-correction
-    case 'flagged':            // Dangerous action detected
-    case 'rollback:start':     // Before rollback
-    case 'rollback:complete':  // After rollback
+    case 'flagged':            // An action needs a person: FLAGGED, or a correction that was not applied
+    case 'rollback:start':     // Checks passed; before the first reverser runs
+    case 'rollback:complete':  // After the ledger is written
     case 'session:complete':   // Sequence finished
-    case 'agent:spawned':      // New agent in the fleet
-    case 'agent:terminated':   // Agent finished its work
-    case 'authorization:granted': // KYA grant issued
-    case 'authorization:revoked': // KYA grant revoked
-    case 'error':              // Unrecoverable error
+    case 'error':              // A rollback threw RollbackError: event.error. A rollback refused
+                               // outright (unknown id, already rolled back, one already running,
+                               // a bad skip id) throws a plain Error and emits nothing
   }
 });
 ```
+
+The event type also names `agent:spawned`, `agent:terminated`, `authorization:granted` and `authorization:revoked`. Nothing in v0.1 emits them.
 
 ---
 
@@ -608,25 +670,27 @@ map.on((event) => {
 
 | Config | Type | Default | Description |
 |--------|------|---------|-------------|
-| `executor` | `string` | required | Model for the executor agent |
-| `critic` | `string` | required | Model for the critic (cheap, fast) |
+| `executor` | `string` | required | Name of the model that drives your agent. A label: MAP does not call it |
+| `critic` | `string` | required | Name of the model your critic uses. A label: the critic that runs is the function you pass |
 | `maxActions` | `number` | `50` | Max actions before force-stop |
-| `autoCorrect` | `boolean` | `true` | Auto-apply CORRECTED fixes |
-| `pauseOnFlag` | `boolean` | `true` | Halt execution on FLAGGED |
-| `serializeState` | `fn` | `JSON.stringify` | Custom state serializer |
-| `tags` | `string[]` | `[]` | AI Gateway cost attribution tags |
+| `autoCorrect` | `boolean` | `true` | Apply the critic's correction on a CORRECTED verdict. When `false`, the correction is recorded and the run halts as it does for a flag |
+| `pauseOnFlag` | `boolean` | `true` | Halt execution on FLAGGED, and on a correction that was not applied |
+| `store` | `LedgerStore` | in-memory | Persistence adapter (SQLite, PostgreSQL) |
+| `tags` | `string[]` | `[]` | Your own cost-attribution tags. MAP does not read them |
+
+State is always serialized with RFC 8785 canonical JSON; that is what makes the hashes portable, so there is no serializer option.
 
 ### Methods
 
 | Method | Description |
 |--------|-------------|
-| `registerTool(name, desc, schema, fn)` | Register a tool with Zod schema |
-| `addTool(tool)` | Register a pre-built MAPTool |
-| `connectState(getState, setState)` | Connect to your environment |
+| `registerTool(name, desc, schema, fn)` | Register a tool with Zod schema. The name `ROLLBACK` is refused: the ledger uses it for its own entries |
+| `addTool(tool)` | Register a pre-built MAPTool (throws if it declares RESTORE or COMPENSATE without the functions to carry it out, declares a strategy that is none of the three, or has a `compensate()` or a `restore()` and declares none) |
+| `connectState(getState, setState)` | Connect to your environment. MAP records a JSON copy of what `getState` returns before and after every call, so return plain JSON, nested no deeper than 64 levels |
 | `execute(goal, tool, input)` | Execute one action with full provenance |
 | `run(goal, actions[])` | Execute a sequence |
-| `await rollbackTo(entryId)` | Revert to a specific point (async — calls tool.restore() for RESTORE tools) |
-| `await rollbackToSafe()` | Revert to last known good state |
+| `await rollbackTo(entryId, { skip? })` | Reverse an entry and everything after it (async — runs `restore()` / `compensate()` on the tools; throws `RollbackError` and changes nothing in the ledger if a reversal fails; `skip` names entries whose reverser must not run again) |
+| `await rollbackToSafe({ skip? })` | Roll back to before the most recent flagged or corrected action. If that was a correction that could not be applied, to before the action it was meant to fix. Fails and retries like `rollbackTo` |
 | `getLedger()` | Get all entries |
 | `exportLedger()` | Export audit-ready JSON |
 | `verifyIntegrity()` | Verify hash chain |
@@ -645,6 +709,7 @@ map.on((event) => {
     input: Record<string, unknown>;
     output: unknown;
     reversalStrategy?: "COMPENSATE" | "RESTORE" | "ESCALATE";
+    capturedState?: unknown;      // RESTORE: what capture() returned before the write
   };
   stateBefore: string;            // SHA-256 hash
   stateAfter: string;             // SHA-256 hash
@@ -708,9 +773,9 @@ Human Supervisor (one person, many agents)
 | **Messages as state** | The ledger IS the execution state |
 | **Errors as feedback** | Critic failures feed back, never crash |
 | **Schema-driven tools** | Zod schemas validate before execution |
-| **Tiered model routing** | Expensive execution + cheap critique |
+| **Tiered critics** | `createTieredCritic` routes each action to a rule or an LLM critic by risk |
 | **Append-only history** | Rollback adds a revert entry, never deletes |
-| **Sub-agents as tool calls** | Agent spawns tracked with full lineage |
+| **Sub-agents as tool calls** | Entries have `agentId`, `parentEntryId` and `lineage` fields for your code to fill in; v0.1 does not set or check them |
 
 ---
 
@@ -731,20 +796,24 @@ The strategy:
 ## Testing
 
 ```bash
-# TypeScript (146 tests)
+# TypeScript
 npm test
-npm run test:fixtures                    # spec/fixtures/v0.1/ conformance
-npm run test:python-output-conformance   # TS verifies Python-written ledgers
+npm run test:fixtures                    # spec/fixtures/v0.1/ and the canonicalization vectors
+npm run test:python-output-conformance   # TS verifies Python-written fixtures
 
-# Python (108 tests + 3 skipped on missing env vars)
+# Python
 cd python
 pip install -e ".[dev]"
 pytest                                   # everything except gated suites
 pytest -m postgres                       # requires DB_HOST
 pytest -m live_api                       # requires ANTHROPIC_API_KEY
+
+# Both at once, from the repo root: each implementation writes random
+# ledgers and the other verifies them. PYTHON must be able to `import map`.
+npm run build && PYTHON=python/.venv/bin/python npm run test:differential
 ```
 
-**254 tests across both implementations** cover: ledger chaining and tamper detection, hash-chain verification, critic integration (PASS/CORRECTED/FLAGGED), auto-correction, RESTORE/COMPENSATE/ESCALATE reversal lifecycle, atomic stop-on-failure rollback semantics, audit export, event emission, sequence execution, tiered critic routing, custom risk classifiers, LearningEngine pattern fingerprints, tool builders / decorators, JCS canonicalization edge cases (unicode NFC vs NFD, integer-valued floats, deep nesting, empty/large payloads), cross-language conformance both directions, and SDK integration with mocked + live Anthropic clients.
+CI runs all three on every pull request that targets `main` and on every push to `main`; the badge at the top is its result. The suites cover: ledger chaining and tamper detection, hash-chain verification, critic integration (PASS/CORRECTED/FLAGGED), auto-correction, RESTORE/COMPENSATE/ESCALATE reversal lifecycle, atomic stop-on-failure rollback semantics, audit export, event emission, sequence execution, tiered critic routing, custom risk classifiers, LearningEngine pattern fingerprints, tool builders / decorators, JCS canonicalization (RFC 8785's own number and key-order samples, unicode NFC vs NFD, integer-valued floats, nested state, empty/large payloads), cross-language conformance both directions, the LLM critics against the AI SDK's own mock model and an Anthropic-shaped client, and SDK integration with mocked + live Anthropic clients.
 
 ---
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Ledger } from "../ledger.js";
 import { SQLiteLedgerStore } from "../adapters/sqlite.js";
+import { verifyChain } from "../snapshot.js";
 import { existsSync, unlinkSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
@@ -90,6 +91,30 @@ describe("SQLite Persistence", () => {
     expect(entries.length).toBe(3);
     expect(entries.find(e => e.id === entry1.id)?.status).toBe("ROLLED_BACK");
 
+    store2.close();
+  });
+
+  it("an entry is read back as it was stored: a member the schema does not name is still there, and the chain verifies", async () => {
+    const store = new SQLiteLedgerStore(dbPath);
+    const ledger = await Ledger.load({ store });
+
+    // The hash covers the whole action and the whole critic result, so what
+    // the store hands back has to be all of both.
+    await ledger.append(
+      { tool: "testTool", input: { item: "A" }, output: { success: true }, traceId: "t-1" } as never,
+      { count: 0 },
+      { count: 1 },
+      { verdict: "PASS", reason: "All good", rule: "max-refund" } as never
+    );
+    store.close();
+
+    const store2 = new SQLiteLedgerStore(dbPath);
+    const reloaded = await Ledger.load({ store: store2 });
+    const [entry] = reloaded.getEntries();
+
+    expect(entry.action).toMatchObject({ tool: "testTool", traceId: "t-1" });
+    expect(entry.critic).toMatchObject({ verdict: "PASS", rule: "max-refund" });
+    expect(verifyChain([...reloaded.getEntries()])).toEqual({ valid: true });
     store2.close();
   });
 

@@ -245,9 +245,15 @@ export interface MAPTool<TInput = any, TOutput = any> {
 // ─── Session Config ─────────────────────────────────────────────────────────
 
 export interface MAPConfig {
-  /** Model for the executor agent (e.g., 'claude-sonnet-4.6') */
+  /**
+   * Name of the model that drives the agent (e.g., 'claude-opus-5-5').
+   * A label for your own records: MAP does not call this model.
+   */
   executor: string;
-  /** Model for the critic (e.g., 'claude-haiku-4.5') — cheap, fast */
+  /**
+   * Name of the model the critic uses (e.g., 'claude-haiku-5-5').
+   * A label too: the critic that runs is the function passed to `MAP`.
+   */
   critic: string;
   /** Maximum actions before the session is force-stopped */
   maxActions?: number;
@@ -255,7 +261,7 @@ export interface MAPConfig {
   autoCorrect?: boolean;
   /** Whether to pause on FLAGGED verdicts (default: true) */
   pauseOnFlag?: boolean;
-  /** Lifecycle tags for cost attribution/tracking */
+  /** Tags for your own cost attribution. Carried in the config; MAP does not read them. */
   tags?: string[];
   /** Optional persistence adapter (SQLite, Postgres, etc) */
   store?: LedgerStore;
