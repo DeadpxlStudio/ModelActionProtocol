@@ -10,6 +10,7 @@ or its dependency.
 Needs the ``cryptography`` package: ``pip install "model-action-protocol[v2]"``.
 """
 
+from .read import MAX_TEXT_DEPTH, read_json
 from .record import (
     GENESIS_HASH,
     KINDS,
@@ -27,6 +28,7 @@ from .sign import (
     from_base64url,
     generate_key_pair,
     key_pair_from_seed,
+    key_problem,
     sign_detached,
     thumbprint,
     verify_detached,
@@ -38,13 +40,16 @@ __all__ = [
     "KINDS",
     "MAP_V2_VERSION",
     "MAX_DEPTH",
+    "MAX_TEXT_DEPTH",
     "base64url",
     "canonical",
     "digest",
     "from_base64url",
     "generate_key_pair",
     "key_pair_from_seed",
+    "key_problem",
     "key_set_problems",
+    "read_json",
     "record_problems",
     "shape_problems",
     "sign_detached",

@@ -10,7 +10,7 @@
 
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { verifyWorkstream } from "@model-action-protocol/core/v2";
+import { readJson, verifyWorkstream } from "@model-action-protocol/core/v2";
 import type { Finding, KeySet, KeySetRow, WorkstreamResult } from "@model-action-protocol/core/v2";
 import { bold, dim, green, red, yellow } from "./tty.js";
 
@@ -31,17 +31,18 @@ export function isV2Export(parsed: unknown): boolean {
   return Array.isArray(envelope.records) || (typeof envelope.version === "string" && envelope.version.startsWith("0.2."));
 }
 
-function readJson(path: string, what: string): unknown {
-  let raw: string;
+/** Read a file the way the specification says a reader does (§12.1): its bytes, strictly. */
+function readFile(path: string, what: string): unknown {
+  let bytes: Uint8Array;
   try {
-    raw = readFileSync(path, "utf-8");
+    bytes = readFileSync(path);
   } catch (error) {
     throw new Error(`Could not read ${what} ${path}: ${(error as Error).message}`);
   }
   try {
-    return JSON.parse(raw);
+    return readJson(bytes);
   } catch (error) {
-    throw new Error(`Could not parse ${what} ${path} as JSON: ${(error as Error).message}`);
+    throw new Error(`Could not read ${what} ${path} as JSON: ${(error as Error).message.replace(/^MAP: /, "")}`);
   }
 }
 
@@ -57,7 +58,7 @@ export interface WorkstreamReport extends WorkstreamResult {
 }
 
 export async function verifyFiles(paths: string[], options: WorkstreamOptions = {}): Promise<WorkstreamReport> {
-  const exports = paths.map((path) => readJson(path, "ledger"));
+  const exports = paths.map((path) => readFile(path, "ledger"));
   exports.forEach((exported, i) => {
     if (!isV2Export(exported)) {
       throw new Error(
@@ -68,7 +69,7 @@ export async function verifyFiles(paths: string[], options: WorkstreamOptions = 
   const keys: KeySet = { keys: [] };
   const keySources: string[] = [];
   if (options.keys !== undefined) {
-    keys.keys.push(...keyRows(readJson(options.keys, "key set"), options.keys));
+    keys.keys.push(...keyRows(readFile(options.keys, "key set"), options.keys));
     keySources.push(options.keys);
   }
   if (options.trustEmbedded) {

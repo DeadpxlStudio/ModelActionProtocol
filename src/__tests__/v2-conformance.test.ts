@@ -14,10 +14,14 @@ import { fileURLToPath } from "node:url";
 
 import { verifyWorkstream } from "../v2/verify.js";
 import type { Finding, Verdict } from "../v2/verify.js";
+import { canonical, uncanonical } from "../v2/record.js";
 import type { KeySet } from "../v2/record.js";
+import { MAX_TEXT_DEPTH, readJson } from "../v2/read.js";
 
-const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "spec", "fixtures", "v0.2");
-const read = (name: string): unknown => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
+const SPEC = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "spec");
+const FIXTURES = join(SPEC, "fixtures", "v0.2");
+// The fixtures are read from their bytes by the reader the specification describes (§12.1).
+const read = (name: string): unknown => readJson(readFileSync(join(FIXTURES, name)));
 
 interface Where {
   ledger: string;
@@ -98,5 +102,54 @@ describe("v0.2 fixtures", () => {
     const result = await verifyWorkstream(changed.map((text) => JSON.parse(text)), keySet);
     expect(result.result).toBe("broken");
     expect(result.failures.every((failure) => failure.check === "content" && failure.ledger === "finance")).toBe(true);
+  });
+});
+
+// ─── Reading vectors (spec §12.1) ───────────────────────────────────────────
+// spec/vectors/v0.2/reading.json is read by this suite and by
+// python/tests/test_v2_conformance.py. It pins what a reader makes of a file
+// before any check runs: two verifiers agree about a ledger only if they
+// first read the same value out of its bytes.
+
+type Part = string | { repeat: string; times: number };
+interface ReadingCase {
+  name: string;
+  text?: string | Part[];
+  hex?: string;
+  read: boolean;
+  canonical?: string | Part[] | null;
+}
+
+const joined = (parts: string | Part[]): string =>
+  typeof parts === "string" ? parts : parts.map((part) => (typeof part === "string" ? part : part.repeat.repeat(part.times))).join("");
+
+const reading = JSON.parse(readFileSync(join(SPEC, "vectors", "v0.2", "reading.json"), "utf8")) as { cases: ReadingCase[] };
+
+describe("reading vectors (spec §12.1)", () => {
+  it("holds cases of each kind", () => {
+    expect(reading.cases.length).toBeGreaterThanOrEqual(60);
+    expect(reading.cases.filter((one) => !one.read).length).toBeGreaterThanOrEqual(30);
+    expect(reading.cases.filter((one) => one.read && one.canonical === null).length).toBeGreaterThanOrEqual(8);
+    expect(reading.cases.filter((one) => one.hex !== undefined).length).toBeGreaterThanOrEqual(8);
+    expect(MAX_TEXT_DEPTH).toBe(128);
+  });
+
+  it.each(reading.cases.map((one) => [one.name, one] as const))("%s", (_name, one) => {
+    const source = one.hex !== undefined ? Uint8Array.from(Buffer.from(one.hex, "hex")) : joined(one.text!);
+    let value: unknown;
+    let wasRead = true;
+    try {
+      value = readJson(source);
+    } catch (error) {
+      // A file that is not read is refused with a SyntaxError and nothing else.
+      expect(error).toBeInstanceOf(SyntaxError);
+      wasRead = false;
+    }
+    expect(wasRead).toBe(one.read);
+    if (!one.read) return;
+    const expected = one.canonical === null ? null : joined(one.canonical!);
+    expect(uncanonical(value) === undefined ? canonical(value) : null).toBe(expected);
+    // Text and the bytes of that text are one file.
+    if (one.hex === undefined) expect(readJson(new TextEncoder().encode(source as string))).toEqual(value);
   });
 });

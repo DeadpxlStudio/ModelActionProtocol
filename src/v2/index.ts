@@ -14,14 +14,17 @@ export type { ActionInput, Source, Task } from "./ledger.js";
 export {
   MAP_V2_VERSION,
   GENESIS_HASH,
+  MAX_DEPTH,
   ActorSchema,
   IntentSchema,
   RefSchema,
   EntrySchema,
   RecordSchema,
+  KeySetSchema,
   recordProblems,
   shapeProblems,
   canonical,
+  uncanonical,
   digest,
   createSigner,
   keySetRow,
@@ -48,11 +51,14 @@ export {
   fromBase64url,
   generateKeyPair,
   keyPairFromSeed,
+  keyProblem,
   thumbprint,
   signDetached,
   verifyDetached,
 } from "./sign.js";
 export type { PrivateJwk, PublicJwk, SignatureCheck } from "./sign.js";
+
+export { MAX_TEXT_DEPTH, readJson } from "./read.js";
 
 export { verifyLedger, verifyWorkstream } from "./verify.js";
 export type { Check, Finding, HandoffState, LedgerResult, Verdict, WorkstreamResult } from "./verify.js";

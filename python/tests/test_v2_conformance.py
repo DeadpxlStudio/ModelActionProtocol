@@ -16,23 +16,31 @@ import pytest
 
 pytest.importorskip("cryptography", reason='MAP v0.2 needs the "v2" extra')
 
-from map.v2 import verify_workstream  # noqa: E402
+from map.v2 import (  # noqa: E402
+    MAX_TEXT_DEPTH,
+    canonical,
+    read_json,
+    uncanonical,
+    verify_workstream,
+)
 
 
-def _fixtures() -> Path:
+def _spec() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        candidate = parent / "spec" / "fixtures" / "v0.2"
-        if candidate.is_dir():
+        candidate = parent / "spec"
+        if (candidate / "fixtures" / "v0.2").is_dir():
             return candidate
     raise FileNotFoundError("spec/fixtures/v0.2 not found above the tests")
 
 
-FIXTURES = _fixtures()
+SPEC = _spec()
+FIXTURES = SPEC / "fixtures" / "v0.2"
 
 
 def read(name: str) -> Any:
-    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    # From their bytes, by the reader the specification describes (§12.1).
+    return read_json((FIXTURES / name).read_bytes())
 
 
 CASES_FILE = read("cases.json")
@@ -106,3 +114,49 @@ def test_one_changed_character_breaks_the_clean_workstream() -> None:
     result = verify_workstream([json.loads(text) for text in changed], KEY_SET)
     assert result["result"] == "broken"
     assert all(f["check"] == "content" and f["ledger"] == "finance" for f in result["failures"])
+
+
+# ─── Reading vectors (spec §12.1) ───────────────────────────────────────────
+# spec/vectors/v0.2/reading.json is read by this suite and by
+# src/__tests__/v2-conformance.test.ts. It pins what a reader makes of a file
+# before any check runs: two verifiers agree about a ledger only if they
+# first read the same value out of its bytes.
+
+READING = json.loads((SPEC / "vectors" / "v0.2" / "reading.json").read_text(encoding="utf-8"))[
+    "cases"
+]
+
+
+def joined(parts: Any) -> str:
+    if isinstance(parts, str):
+        return parts
+    return "".join(
+        part if isinstance(part, str) else part["repeat"] * part["times"] for part in parts
+    )
+
+
+def test_reading_vectors_hold_cases_of_each_kind() -> None:
+    assert len(READING) >= 60
+    assert sum(1 for case in READING if not case["read"]) >= 30
+    assert sum(1 for case in READING if case["read"] and case["canonical"] is None) >= 8
+    assert sum(1 for case in READING if "hex" in case) >= 8
+    assert MAX_TEXT_DEPTH == 128
+
+
+@pytest.mark.parametrize("case", READING, ids=[case["name"] for case in READING])
+def test_reading_vector(case: dict[str, Any]) -> None:
+    source: str | bytes = bytes.fromhex(case["hex"]) if "hex" in case else joined(case["text"])
+    try:
+        value = read_json(source)
+        was_read = True
+    except ValueError:
+        # A file that is not read is refused with a ValueError and nothing else.
+        was_read = False
+    assert was_read == case["read"]
+    if not case["read"]:
+        return
+    expected = None if case["canonical"] is None else joined(case["canonical"])
+    assert (canonical(value) if uncanonical(value) is None else None) == expected
+    # Text and the bytes of that text are one file.
+    if isinstance(source, str):
+        assert read_json(source.encode("utf-8")) == value

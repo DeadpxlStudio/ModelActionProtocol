@@ -27,7 +27,7 @@ import {
   uncanonical,
 } from "../v2/record.js";
 import type { Content, Entry, EntryOf, KeySet, KeySetRow, LedgerExportV2, SignedRecord, Signer } from "../v2/record.js";
-import { base64url, fromBase64url, keyPairFromSeed, signDetached, thumbprint, verifyDetached } from "../v2/sign.js";
+import { base64url, fromBase64url, keyPairFromSeed, keyProblem, signDetached, thumbprint, verifyDetached } from "../v2/sign.js";
 import type { PrivateJwk, PublicJwk } from "../v2/sign.js";
 import { verifyLedger, verifyWorkstream } from "../v2/verify.js";
 import type { Finding } from "../v2/verify.js";
@@ -318,6 +318,41 @@ describe("v0.2 signatures (§6)", () => {
       expect(result.ok === false && result.reason).toMatch(reason);
     });
 
+    // §6 — a header has one spelling. Each of these is signed with the right
+    // key over the header as written, so only the header's spelling is wrong.
+    // A verifier that parsed the header would take most of them, and two
+    // parsers would not take the same ones: Python's refuses the member of
+    // five thousand digits that ECMAScript's reads as Infinity.
+    it.each([
+      ["a header with a third member", '{"alg":"Ed25519","kid":"k","typ":"JWT"}'],
+      ["a header with its members in another order", '{"kid":"k","alg":"Ed25519"}'],
+      ["a header with white space", '{"alg":"Ed25519", "kid":"k"}'],
+      ["a header with a line end after it", '{"alg":"Ed25519","kid":"k"}\n'],
+      ["a header with an escape where a letter would do", '{"alg":"Ed2551\\u0039","kid":"k"}'],
+      ["a header that gives alg twice, the right one last", '{"alg":"none","alg":"Ed25519","kid":"k"}'],
+      ["a header with a member of five thousand digits", `{"alg":"Ed25519","kid":"k","n":1${"0".repeat(4999)}}`],
+      ["a header with a member nested two thousand deep", `{"alg":"Ed25519","kid":"k","n":${"[".repeat(2000)}${"]".repeat(2000)}}`],
+      ["a header behind a byte order mark", '\ufeff{"alg":"Ed25519","kid":"k"}'],
+    ])("%s, signed with the right key", async (_label, text) => {
+      const head = base64url(encoder.encode(text));
+      const input = Buffer.from(`${head}.${base64url(encoder.encode("payload"))}`);
+      const key = createPrivateKey({ key: { ...RFC8037 }, format: "jwk" });
+      const sig = `${head}..${base64url(new Uint8Array(nodeSign(null, input, key)))}`;
+      const result = await verifyDetached(sig, "payload", RFC8037, "k");
+      expect(result.ok).toBe(false);
+      expect(result.ok === false && result.reason).toMatch(/header/);
+    });
+
+    it("the two headers §6 allows, and nothing between them", async () => {
+      for (const alg of ["Ed25519", "EdDSA"]) {
+        const head = base64url(encoder.encode(`{"alg":"${alg}","kid":"k\u00e9\ud83d\udd11"}`));
+        const input = Buffer.from(`${head}.${base64url(encoder.encode("payload"))}`);
+        const key = createPrivateKey({ key: { ...RFC8037 }, format: "jwk" });
+        const sig = `${head}..${base64url(new Uint8Array(nodeSign(null, input, key)))}`;
+        expect(await verifyDetached(sig, "payload", RFC8037, "k\u00e9\ud83d\udd11")).toEqual({ ok: true });
+      }
+    });
+
     // base64url leaves bits unused in the last character: 4 of them after 64
     // bytes, 2 after 32. A lenient decoder ignores them, so sixteen strings
     // would stand for one signature. Only the one with those bits at zero does.
@@ -340,6 +375,103 @@ describe("v0.2 signatures (§6)", () => {
       expect(fromBase64url("QQ")).toEqual(new Uint8Array([0x41]));
       expect(() => fromBase64url("QR")).toThrow(/canonical/);
     });
+  });
+});
+
+// ─── keys ───────────────────────────────────────────────────────────────────
+
+describe("which 32 bytes are a key (§7)", () => {
+  const hex = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "hex"));
+  const NEUTRAL = `01${"00".repeat(31)}`;
+
+  it.each([
+    // RFC 8032 §7.1
+    ["RFC 8032 test 1", "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"],
+    ["RFC 8032 test 2", "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"],
+    ["RFC 8032 test 3", "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"],
+    ["RFC 8032 test SHA(abc)", "ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf"],
+    ["the base point (y = 4/5)", "5866666666666666666666666666666666666666666666666666666666666666"],
+  ])("takes %s", (_name, key) => {
+    expect(keyProblem(hex(key))).toBeUndefined();
+  });
+
+  it("takes the RFC 8037 key, and every key this platform generates", async () => {
+    expect(keyProblem(fromBase64url(RFC8037.x))).toBeUndefined();
+    for (let n = 0; n < 20; n++) {
+      const pair = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as CryptoKeyPair;
+      expect(keyProblem(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)))).toBeUndefined();
+    }
+  });
+
+  // The eight points of small order, with the encodings a lenient decoder
+  // also takes for them. The two of order 8 are the values libsodium lists.
+  it.each([
+    ["the neutral element (order 1)", NEUTRAL, /prime order/],
+    ["y = -1 (order 2)", `ec${"ff".repeat(30)}7f`, /prime order/],
+    ["y = 0 (order 4)", "00".repeat(32), /prime order/],
+    ["y = 0, the other sign (order 4)", `${"00".repeat(31)}80`, /prime order/],
+    ["a point of order 8", "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05", /prime order/],
+    ["a point of order 8, the other sign", "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85", /prime order/],
+    ["the other point of order 8", "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a", /prime order/],
+    ["the other point of order 8, the other sign", "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa", /prime order/],
+    ["the neutral element with the sign of x set", `01${"00".repeat(30)}80`, /canonical encoding/],
+    ["the neutral element spelled y = p + 1", `ee${"ff".repeat(30)}7f`, /canonical encoding/],
+    ["y = 0 spelled y = p", `ed${"ff".repeat(30)}7f`, /canonical encoding/],
+    ["y = 2, which is not on the curve", `02${"00".repeat(31)}`, /canonical encoding/],
+    ["31 bytes", "00".repeat(31), /32 bytes/],
+    ["33 bytes", "00".repeat(33), /32 bytes/],
+  ])("refuses %s", (_name, key, reason) => {
+    expect(keyProblem(hex(key))).toMatch(reason);
+  });
+
+  it("refuses a key that is a real key plus a point of small order", async () => {
+    // The sum is on the curve and not of small order; it is outside the
+    // prime-order subgroup, where a signature can be made to verify under
+    // one rule for the equation and fail under another.
+    const { ed25519 } = await import("./helpers/edwards.js");
+    const real = ed25519.decode(hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))!;
+    const small = ed25519.decode(hex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"))!;
+    const mixed = ed25519.encode(ed25519.add(real, small));
+    expect(keyProblem(mixed)).toMatch(/prime order/);
+    expect(keyProblem(ed25519.encode(real))).toBeUndefined();
+  });
+
+  // What the rule is for. Under the neutral element, R = the neutral element
+  // and S = 0 satisfy the verification equation for every message, so this
+  // one signature "signs" any entry at all. OpenSSL takes it; a verifier
+  // built on OpenSSL alone would report the ledger verified.
+  it("does not let a key of small order sign a ledger", async () => {
+    const universal: PublicJwk = { kty: "OKP", crv: "Ed25519", x: base64url(hex(NEUTRAL)) };
+    const anyone = createSigner({ id: "controller@example.com", type: "human", kid: "weak" }, RFC8037);
+    const forged = (await seal(
+      {
+        v: "0.2",
+        ledger: "forged",
+        sequence: 0,
+        parentHash: GENESIS_HASH,
+        timestamp: "2027-02-01T09:00:00.000Z",
+        kind: "HEAD",
+        actor: anyone.actor,
+        lineage: [anyone.actor.id],
+        body: {},
+      } as EntryOf<"HEAD">,
+      anyone
+    )) as SignedRecord;
+    forged.sig = `${forged.sig.split(".")[0]}..${base64url(hex(NEUTRAL + "00".repeat(32)))}`;
+    const keys: KeySet = { keys: [{ kid: "weak", actor: { id: "controller@example.com", type: "human" }, jwk: universal }] };
+
+    // The platform's own Ed25519 takes the signature, for this message and for any other.
+    const raw = await crypto.subtle.importKey("raw", hex(NEUTRAL) as BufferSource, "Ed25519", false, ["verify"]);
+    const [header, , signature] = forged.sig.split(".");
+    for (const payload of [canonical(forged.entry), "anything at all"]) {
+      const input = encoder.encode(`${header}.${base64url(encoder.encode(payload))}`);
+      expect(await crypto.subtle.verify("Ed25519", raw, fromBase64url(signature) as BufferSource, input as BufferSource)).toBe(true);
+    }
+
+    const result = await verifyLedger({ protocol: "map", version: "0.2.0", ledger: "forged", records: [forged] }, keys);
+    expect(result.result).toBe("broken");
+    expect(result.failures.map(({ check, sequence }) => [check, sequence])).toEqual([["signature", 0]]);
+    expect(result.failures[0].message).toMatch(/binds nobody/);
   });
 });
 

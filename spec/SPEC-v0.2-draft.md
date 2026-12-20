@@ -392,6 +392,19 @@ digest(value) = lowercase-hex( SHA-256( JCS(value) ) )
 Every digest in this specification is computed this way. The hash function
 is fixed: a different one is a new version of this specification.
 
+Some values a JSON reader returns have **no canonical form**, and so no
+digest:
+
+- a number that is not a finite double, which is what a reader makes of
+  `1e400` or of an integer of several hundred digits (§12.1);
+- a string, or a member name, that holds half of a surrogate pair;
+- a value in which arrays and objects nest more than 64 levels deep. RFC 8785
+  sets no such limit. MAP does, so that no value a verifier is handed can
+  exhaust it, and so that every verifier stops at the same place.
+
+An entry with no canonical form fails the shape check (§8). A carried value
+with none fails the content check.
+
 ---
 
 ## 6. Hash and signature
@@ -419,12 +432,15 @@ record.sig = BASE64URL(UTF8(header)) || ".." || BASE64URL(signature)
   padded, holding a character outside the alphabet, or with a bit set that
   its last character does not use (RFC 4648 §3.5). A signature then has one
   spelling, and so has a key.
-- The header **MUST** contain `alg` and `kid` and **SHOULD** contain nothing
-  else. A writer **MUST** serialize it as canonical JSON, so that two
-  writers produce the same `sig`. A verifier **MUST** reject a header with a
-  `crit` or `b64` member, and **MUST** verify against the header bytes as
-  received.
-- The header's `kid` **MUST** equal `entry.actor.kid`.
+- The header **MUST** be the canonical JSON (§5) of an object with exactly
+  two members: `alg`, and `kid` equal to `entry.actor.kid`. A verifier
+  **MUST** reject every other header: one with another member, with its
+  members in another order, with white space, or naming another `kid`. It
+  decides this by comparing text, `BASE64URL(UTF8(header))` against the two
+  strings the rule allows, and parses nothing. A verifier that parsed the
+  header would be one more JSON reader, and JSON readers differ (§12.1): a
+  header that one of them read and another refused would be a signature
+  that verifies in one place and fails in another.
 
 Ed25519 signatures are deterministic, so the same key and the same entry
 always give the same `sig`. Fixtures are reproducible byte for byte.
@@ -454,6 +470,15 @@ holds it.
 
 - `kid` **SHOULD** be the JWK thumbprint of the key (RFC 7638), so that a
   key id cannot be claimed by a different key.
+- `x` **MUST** be the canonical encoding (RFC 8032 §5.1.2) of a point of the
+  curve's prime-order subgroup, other than the neutral element. A verifier
+  **MUST** check this itself and **MUST** fail every signature made under
+  any other 32 bytes. A cryptographic library will not do it: under a point
+  of small order, the signature whose `R` is the neutral element and whose
+  `S` is zero satisfies the verification equation for every message, and
+  common libraries accept it. A key set that held such a key would let
+  anyone sign as that actor, and let that actor deny anything. Every key an
+  honest generator makes passes this rule.
 - An export **MAY** embed a key set (§12). Embedded keys are the exporter's
   claim. A verifier **MUST NOT** treat them as trusted unless it is told to,
   and **MUST** say in its result which keys it trusted and why.
@@ -674,7 +699,39 @@ task (§9.3), and whether each ledger is closed.
 `version` names the specification the ledger was written under. One file
 holds one ledger: `ledger` **MUST** equal the `ledger` of every entry in
 `records`, and a verifier reports a record that says otherwise (§8). A
-workstream is a set of files.
+workstream is a set of files. A verifier ignores members of the envelope
+that this section does not name.
+
+### 12.1 Reading a file
+
+A signature covers the canonical form of an entry, not the bytes of the file
+the entry travels in. Two verifiers can agree about a file only if they first
+read the same value out of it, and JSON readers differ at the edges. So
+every reader of an export, and of a key set, follows these rules.
+
+1. The file is JSON text (RFC 8259) in UTF-8, with no byte order mark. A
+   reader **MUST** refuse a file that is not: bytes that are not UTF-8, a
+   byte order mark, `NaN` or `Infinity`, a comment, a trailing comma, a
+   control character inside a string, anything after the one value.
+2. A reader **MUST** refuse a file in which arrays and objects nest more
+   than 128 levels deep. Readers give up at depths of their own, from a
+   thousand levels to millions; this is a depth every reader reaches, and no
+   export that follows this specification comes near it.
+3. A number is read as an IEEE 754 double (RFC 8785 §3.2.2.3 depends on it).
+   `1.0`, `1e0` and `1` are one number. Digits that no double holds exactly
+   are read as the nearest double. A number too large for a double is read,
+   and has no canonical form (§5).
+4. Where an object gives two members the same name, the last one is the
+   member. A writer **MUST NOT** produce such an object.
+5. An escape is the character it names. A string that holds half of a
+   surrogate pair is read, and has no canonical form (§5).
+
+A file that is refused is **unreadable**. That is not one of the three
+results of §11: a tool reports that it could not read the file, and reports
+no result for the workstream the file belongs to.
+
+`spec/vectors/v0.2/reading.json` holds files for each rule, with what a
+reader makes of each.
 
 ---
 
@@ -743,7 +800,17 @@ nothing more.
 Rotation, expiry and revocation are not in v0.2. A key set is a snapshot,
 and a verifier that is handed a compromised key has no way to know.
 
-### 14.7 A break names a ledger, not a culprit
+### 14.7 The signature check is the platform's
+
+MAP decides which header a signature may have (§6) and which 32 bytes are a
+key (§7). The check of the signature itself is the Ed25519 of the platform
+a verifier runs on. Implementations of Ed25519 are known to differ on
+signatures whose `R` is not a point of prime order, and only the holder of
+the key can make one. Such a signer could produce a record that one
+verifier accepts and another refuses. v0.2 does not pin that (§15,
+question 10).
+
+### 14.8 A break names a ledger, not a culprit
 
 §9.2 reports a ledger as broken when someone else holds a signed record
 that belongs to it and that it does not hold. Two things can make that so:
@@ -783,10 +850,16 @@ third one's ledger look incomplete. v0.2 does not name who keeps a ledger
 8. **Who keeps a ledger.** An entry names its signer. Nothing names the
    party that holds the ledger and decides what is appended to it. Binding a
    ledger to a keeper's key, with the keeper countersigning what others
-   append, would let §9.2 say who dropped a record (§14.7).
+   append, would let §9.2 say who dropped a record (§14.8).
 9. **Acting outside a task.** An action that claims no task is listed, not
    failed (§9.3). A verifier could instead be told which actors may act on
    their own authority, and fail the rest.
+10. **Which Ed25519.** §7 fixes the key. Fixing the signature as well (RFC
+    8032's equation without the cofactor, `R` in canonical form and compared
+    as bytes, `S` below the group order) would mean that verifiers on
+    different platforms cannot disagree about a signature at all (§14.7). It
+    needs either a library that promises those rules or the arithmetic
+    written out in each implementation.
 
 ---
 
