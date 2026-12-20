@@ -44,15 +44,24 @@ These are properties of the v0.1 design, not bugs. Most of them are what v0.2 is
 
 ## v0.2 — a record more than one party can trust
 
-The spec draft comes first, then code, then fixtures in `spec/fixtures/v0.2/`. A change to the hash payload is a minor version (spec §9); verifiers keep reading v0.1.
+**A working draft is written: [`spec/SPEC-v0.2-draft.md`](spec/SPEC-v0.2-draft.md), with fixtures in `spec/fixtures/v0.2/`. Nothing in it is frozen.** A change to the hash payload is a minor version (spec §9); verifiers keep reading v0.1.
+
+In the draft, with code in both languages:
 
 - **Signed entries.** Each entry signed by the key of whoever wrote it, so a ledger can be checked by someone who does not trust its holder.
 - **Identity, time and intent inside the hash.** The actor, its lineage, the timestamp, and the goal or task the action served.
-- **Human decisions as entries.** An approval or a review is an entry signed by a key the human holds, not a mutable field. An ESCALATE-class action with no approval before it fails verification.
+- **Human decisions as entries.** An approval or a review is an entry signed by a key the human holds, not a mutable field. An action that needs approval (an ESCALATE action, or a tool its task's handoff lists) fails verification without an approval before it.
 - **Handoffs between ledgers.** When one agent hands work to another, both ledgers commit to it, each citing the other's entry, so a forged or denied handoff shows.
-- **Nothing rewritten after it is written.** Status becomes something derived from rollback, approval and review entries.
-- **A verifier with three answers.** Verified, broken, or could not check, with what it could not check listed. It reads several ledgers at once and checks snapshots against state hashes.
-- **An approve / reject API** on top of those entries, and an executor for Python so ESCALATE, RESTORE and COMPENSATE mean the same thing in both languages.
+- **Nothing rewritten after it is written.** Status is derived from rollback, approval and review entries.
+- **A verifier with three answers.** Verified, broken, or inconclusive, with what it could not check listed. It reads several ledgers at once, and checks any content a record carries against the digest its entry commits to.
+
+TypeScript writes and verifies v0.2 ledgers (`@model-action-protocol/core/v2`); Python verifies them (`map.v2`). The CLI verifies a workstream, the verifier app has a `/workstream` page, and a differential test in CI holds the two verifiers to the same findings.
+
+Still to do:
+
+- **A Python writer**, so Python signs v0.2 records as well as checking them.
+- **The executor on top of the entries:** an approve / reject call that writes APPROVAL entries, and an executor for Python, so ESCALATE, RESTORE and COMPENSATE mean the same thing in both languages.
+- **The open questions** in §15 of the draft, among them salted digests, who may approve, approvals across ledgers, keys that change over time, and one Ed25519 check for every platform, so that no two verifiers can disagree about a signature.
 
 ## Unscheduled
 

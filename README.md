@@ -13,7 +13,7 @@ MCP gave Claude the hands. MAP gives Claude the receipt.
 
 > **MAP v0.1 spec is frozen.** Wire format, JCS canonicalization, and conformance fixtures are immutable at [spec v0.1.0](spec/SPEC.md). Two reference implementations conform: TypeScript (`@model-action-protocol/core`, npm) and Python (`model-action-protocol`, PyPI). A ledger written in either language verifies in the other, for the values RFC 8785 covers. Three things hold them to that: 6 frozen fixtures, a shared set of [RFC 8785 vectors](spec/vectors/v0.1/canonicalization.json), and a differential test in CI where each implementation verifies random ledgers the other just wrote.
 
-> **What v0.1 is.** A tamper-evident log of one agent's actions, with a critic and rollback. **What it isn't yet:** nothing is signed, and who acted, when, and who approved sit outside the hash ([spec §6.2](spec/SPEC.md)). Multi-agent identity and human approval are data shapes in v0.1, not features; sections 5 and 6 below say exactly where the line is, and the [roadmap](ROADMAP.md) says what comes next.
+> **What v0.1 is.** A tamper-evident log of one agent's actions, with a critic and rollback. **What it isn't yet:** nothing is signed, and who acted, when, and who approved sit outside the hash ([spec §6.2](spec/SPEC.md)). Multi-agent identity and human approval are data shapes in v0.1, not features; sections 5 and 6 below say exactly where the line is, and the [roadmap](ROADMAP.md) says what comes next. A [v0.2 working draft](#v02-draft-a-workstream-of-several-agents) signs every entry and checks the handoffs between agents' ledgers.
 
 ---
 
@@ -42,14 +42,16 @@ Workspace monorepo. Two reference implementations of the spec, plus the verifier
 
 | Path | What it is | Published as |
 |---|---|---|
-| `spec/` | Frozen v0.1 wire-format spec, 6 conformance fixtures, canonicalization vectors | — (canonical) |
-| `src/` (root) | TS reference impl — `MAP` class, ledger, critic, tool builders | `@model-action-protocol/core` (npm) |
-| `python/` | Python reference impl — `Map` orchestrator, ledger, critic, reverser registry | `model-action-protocol` (PyPI) |
+| `spec/` | Frozen v0.1 wire-format spec, 6 conformance fixtures, canonicalization vectors; the v0.2 working draft, its fixtures and vectors | — (canonical) |
+| `src/` (root) | TS reference impl — `MAP` class, ledger, critic, tool builders. `src/v2/`: the v0.2 draft's signed ledger and verifier | `@model-action-protocol/core` (npm); the draft as `@model-action-protocol/core/v2` |
+| `python/` | Python reference impl — `Map` orchestrator, ledger, critic, reverser registry. `map.v2`: the v0.2 draft's verifier | `model-action-protocol` (PyPI) |
 | `packages/cli/` | `map verify` CLI | not published yet; run from a clone |
 | `apps/verifier/` | Hosted web verifier (Next.js) | runs at `verify.modelactionprotocol.org` |
 | `examples/tools-stripe/` | Reference tool integration | — |
 | `scripts/generate-fixtures.ts` | Regenerates the v0.1 conformance fixtures (run once at freeze) | — |
 | `scripts/differential.mjs`, `python/scripts/differential.py` | Cross-language differential test: each implementation verifies random ledgers the other writes (`npm run test:differential`) | — |
+| `scripts/differential-v2.mjs`, `python/scripts/differential_v2.py` | The same for v0.2 workstreams: both verifiers check random and damaged workstreams and must agree on every finding (`npm run test:differential-v2`) | — |
+| `python/scripts/mutate_v2.py` | Checks the v0.2 differential: seeds bugs into the Python verifier one at a time and reports any the differential misses (about 20 minutes with four jobs; not run in CI) | — |
 
 ```bash
 # install TS workspaces (core + cli + verifier)
@@ -171,7 +173,7 @@ Revert to any prior point in the ledger:
 
 ### 5. Multi-Agent Provenance (KYA — Know Your Agent)
 
-> **v0.1 status: data shapes, not enforcement.** The types below are in the spec and are carried through serialization. Nothing in v0.1 issues, signs or checks them. `credentialHash` and a grant's `hash` are fields you fill in. The runtimes do not set `agentId`, `parentEntryId` or `lineage` on entries; your code does. And all of these sit outside the entry hash, so they can be changed without breaking the chain. Signed entries, enforced identity and handoffs between agents' ledgers are the v0.2 work in the [roadmap](ROADMAP.md).
+> **v0.1 status: data shapes, not enforcement.** The types below are in the spec and are carried through serialization. Nothing in v0.1 issues, signs or checks them. `credentialHash` and a grant's `hash` are fields you fill in. The runtimes do not set `agentId`, `parentEntryId` or `lineage` on entries; your code does. And all of these sit outside the entry hash, so they can be changed without breaking the chain. Signed entries, enforced identity and handoffs between agents' ledgers are the v0.2 work in the [roadmap](ROADMAP.md), and are in the [v0.2 working draft](#v02-draft-a-workstream-of-several-agents).
 
 The shapes for a fleet of agents working at once:
 
@@ -216,7 +218,7 @@ A ledger entry can carry `agentId`, `parentEntryId`, and `lineage[]` — the cha
 
 ### 6. Human-on-the-Loop Approval
 
-> **v0.1 status: a field and a gate, not a workflow.** In TypeScript, an ESCALATE tool stops before it runs and logs a FLAGGED entry that says it is waiting for approval; that holds whether the agent or the critic asked for the tool. (Python v0.1 records actions and does not gate them.) Entries have an `approval` field with the three states below. Neither implementation has a call that approves or rejects yet, and `approval` sits outside the entry hash. Approvals as signed ledger entries are v0.2 work.
+> **v0.1 status: a field and a gate, not a workflow.** In TypeScript, an ESCALATE tool stops before it runs and logs a FLAGGED entry that says it is waiting for approval; that holds whether the agent or the critic asked for the tool. (Python v0.1 records actions and does not gate them.) Entries have an `approval` field with the three states below. Neither implementation has a call that approves or rejects yet, and `approval` sits outside the entry hash. In the [v0.2 working draft](#v02-draft-a-workstream-of-several-agents), an approval is an entry signed by a key the person holds (`SignedLedger.approve` in TypeScript). The v0.1 executor does not use it.
 
 The three states:
 - `pending` → action awaits review
@@ -470,6 +472,27 @@ The fixtures do not reach everything. Every float in them sits between 0.5 and 9
 - **`npm run test:differential`** — in CI on every pull request that targets `main`, each implementation writes random ledgers with its own `Ledger` class and the other verifies them. The seed is printed, and a failure names the command that replays it.
 
 **Numbers are JSON numbers.** MAP's wire format holds IEEE 754 doubles, as RFC 8785 §3.1 requires. An integer too large for a double to hold exactly — a 64-bit id, say — loses digits in JavaScript and is refused in Python. Carry such values as strings.
+
+---
+
+## v0.2 draft: a workstream of several agents
+
+> **A working draft. Nothing in it is frozen,** and a v0.2 ledger written today may not verify under the final text. v0.1 is unaffected. The draft is [`spec/SPEC-v0.2-draft.md`](spec/SPEC-v0.2-draft.md).
+
+When work passes from one agent to another, say from an HR agent to a finance agent to payroll, v0.1 has nothing to say about the crossing. The v0.2 draft makes each agent's ledger a record that someone who does not trust its holder can check:
+
+- **Every entry is signed** by the key of whoever wrote it, and the whole entry is hashed: who acted, when, under which task, and on whose approval.
+- **A handoff is committed in both ledgers,** each citing the other, so a forged handoff or a denied one shows.
+- **A person's decision is an entry** signed by a key that person holds: an approval before the fact, a review after it.
+- **Three answers, not two:** verified, broken, or inconclusive, with what could not be checked listed.
+
+```bash
+node packages/cli/bin/map.js verify hr.json finance.json payroll.json --keys keys.json
+```
+
+[`spec/fixtures/v0.2/`](spec/fixtures/v0.2/) holds that HR → finance → payroll workstream and five altered copies: a forged handoff, a denied handoff, a backdated review, the key set left out, and HR's ledger left out. The CLI and the verifier app's `/workstream` page give each its expected answer. TypeScript writes and verifies v0.2 ledgers (`@model-action-protocol/core/v2`); Python verifies them (`map.v2`, with the `v2` extra) and does not write them yet. In CI, on every pull request to `main`, the two verifiers check 2,000 random and damaged workstreams, from a new seed each run, and must agree on every finding. Every named kind of damage is applied in turn, so a rare one is not left to chance.
+
+A signature proves who signed, not that a record is complete or true. What v0.2 proves, and what it does not, is [§14 of the draft](spec/SPEC-v0.2-draft.md#14-what-v02-proves-and-what-it-does-not): read it before relying on any of this.
 
 ---
 

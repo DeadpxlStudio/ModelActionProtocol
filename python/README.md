@@ -21,6 +21,29 @@ pip install "model-action-protocol[all]"
 
 The SQLite store uses the standard library and needs no extra. Everything in v0.1 is synchronous; from async code, call it with `asyncio.to_thread()` (the FastAPI example does).
 
+## The v0.2 draft: verifying a workstream
+
+`map.v2` verifies ledgers written to the MAP v0.2 working draft (`../spec/SPEC-v0.2-draft.md`): signed entries, and handoffs between agents committed in both agents' ledgers. The draft is not frozen, and a v0.2 ledger written today may not verify under the final text. It needs the `v2` extra:
+
+```bash
+pip install "model-action-protocol[v2]"
+```
+
+```python
+from pathlib import Path
+from map.v2 import read_json, verify_workstream
+
+ledgers = [read_json(Path(name).read_bytes()) for name in ("hr.json", "finance.json", "payroll.json")]
+keys = read_json(Path("keys.json").read_bytes())
+
+result = verify_workstream(ledgers, keys)
+print(result["result"])  # "verified", "broken" or "inconclusive"
+for finding in result["failures"] + result["unchecked"]:
+    print(finding["ledger"], finding.get("sequence"), finding["check"], finding["message"])
+```
+
+`read_json` reads a file the one way the draft allows (§12.1). `json.loads` reads some files differently from the TypeScript verifier, so read v0.2 files with `read_json`. Python verifies v0.2 ledgers and does not write them yet: TypeScript's `SignedLedger` (`@model-action-protocol/core/v2`) does. In CI, this verifier and the TypeScript one check thousands of random and damaged workstreams and must agree on every finding. `../spec/fixtures/v0.2/` holds a workstream to try it on.
+
 ## Quickstart
 
 See `examples/quickstart.ipynb` for the full Jupyter walkthrough and `examples/fastapi_app/` for an HTTP service template.
