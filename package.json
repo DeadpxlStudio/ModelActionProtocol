@@ -17,6 +17,10 @@
     "./postgres": {
       "import": "./dist/adapters/postgres.js",
       "types": "./dist/adapters/postgres.d.ts"
+    },
+    "./v2": {
+      "import": "./dist/v2/index.js",
+      "types": "./dist/v2/index.d.ts"
     }
   },
   "files": [
