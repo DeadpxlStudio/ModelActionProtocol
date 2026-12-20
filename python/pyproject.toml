@@ -35,14 +35,18 @@ dependencies = [
 postgres = ["psycopg[binary]>=3"]
 anthropic = ["anthropic>=0.40"]
 fastapi = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+# Ed25519 for the v0.2 draft (map.v2): signed records and workstreams.
+v2 = ["cryptography>=42"]
 all = [
   "psycopg[binary]>=3",
   "anthropic>=0.40",
   "fastapi>=0.115",
   "uvicorn[standard]>=0.32",
+  "cryptography>=42",
 ]
 dev = [
   "pytest>=8.0",
+  "cryptography>=42",
   "tomli>=1.1; python_version < '3.11'",
   "hypothesis>=6.100",
   "ruff>=0.7",
