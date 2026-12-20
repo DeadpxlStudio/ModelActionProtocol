@@ -301,7 +301,10 @@ describe("v0.2 signatures (§6)", () => {
       ["a JWS that carries its payload", () => verifyDetached(good.replace("..", ".cGF5bG9hZA."), "payload", RFC8037, "k"), /not a detached/],
       ["two parts", () => verifyDetached(good.replace("..", "."), "payload", RFC8037, "k"), /not a detached/],
       ["a signature that is not base64url", () => verifyDetached(`${good.split(".")[0]}..***`, "payload", RFC8037, "k"), /not base64url/],
-      ["a short signature", () => verifyDetached(good.slice(0, -4), "payload", RFC8037, "k"), /not 64 bytes/],
+      ["a short signature", () => verifyDetached(`${good.split(".")[0]}..${base64url(fromBase64url(signature()).slice(0, 63))}`, "payload", RFC8037, "k"), /not 64 bytes/],
+      ["a padded signature", () => verifyDetached(`${good}=`, "payload", RFC8037, "k"), /not base64url/],
+      ["a key that is too short", () => verifyDetached(good, "payload", { kty: "OKP", crv: "Ed25519", x: base64url(new Uint8Array(31)) }, "k"), /32 bytes/],
+      ["a padded key", () => verifyDetached(good, "payload", { kty: "OKP", crv: "Ed25519", x: `${RFC8037.x}=` }, "k"), /could not be used/],
       ["another algorithm", () => verifyDetached(`${header({ alg: "ES256", kid: "k" })}..${signature()}`, "payload", RFC8037, "k"), /is not Ed25519/],
       ['"alg": "none"', () => verifyDetached(`${header({ alg: "none", kid: "k" })}..${signature()}`, "payload", RFC8037, "k"), /is not Ed25519/],
       ["a crit header", () => verifyDetached(`${header({ alg: "Ed25519", kid: "k", crit: ["b64"] })}..${signature()}`, "payload", RFC8037, "k"), /crit or b64/],
@@ -313,6 +316,29 @@ describe("v0.2 signatures (§6)", () => {
       const result = await run();
       expect(result.ok).toBe(false);
       expect(result.ok === false && result.reason).toMatch(reason);
+    });
+
+    // base64url leaves bits unused in the last character: 4 of them after 64
+    // bytes, 2 after 32. A lenient decoder ignores them, so sixteen strings
+    // would stand for one signature. Only the one with those bits at zero does.
+    it("a signature or a key spelled a second way", async () => {
+      const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+      const respell = (text: string): string => text.slice(0, -1) + ALPHABET[ALPHABET.indexOf(text.slice(-1)) ^ 1];
+      const [head, , sig] = good.split(".");
+
+      const sigAgain = respell(sig);
+      expect(sigAgain).not.toBe(sig);
+      expect(Buffer.from(sigAgain, "base64url").equals(Buffer.from(sig, "base64url"))).toBe(true);
+      const bySig = await verifyDetached(`${head}..${sigAgain}`, "payload", RFC8037, "k");
+      expect(bySig.ok === false && bySig.reason).toMatch(/not base64url/);
+
+      const keyAgain = respell(RFC8037.x);
+      expect(Buffer.from(keyAgain, "base64url").equals(Buffer.from(RFC8037.x, "base64url"))).toBe(true);
+      const byKey = await verifyDetached(good, "payload", { kty: "OKP", crv: "Ed25519", x: keyAgain }, "k");
+      expect(byKey.ok === false && byKey.reason).toMatch(/could not be used/);
+
+      expect(fromBase64url("QQ")).toEqual(new Uint8Array([0x41]));
+      expect(() => fromBase64url("QR")).toThrow(/canonical/);
     });
   });
 });
@@ -425,6 +451,15 @@ describe("v0.2 records (§3–§5)", () => {
       const problems = shapeProblems(JSON.parse(JSON.stringify(make())));
       expect(problems.join("\n")).toMatch(problem);
     });
+
+    it("counts a ledger id in code points: 128 of any character, and no more", () => {
+      const named = (id: string): unknown => ({ ...base, ledger: id });
+      expect(shapeProblems(named("a".repeat(128)))).toEqual([]);
+      expect(shapeProblems(named("😀".repeat(128)))).toEqual([]); // 256 UTF-16 units, 512 bytes
+      expect(shapeProblems(named("a".repeat(129))).join()).toMatch(/^ledger: /);
+      expect(shapeProblems(named("😀".repeat(129))).join()).toMatch(/^ledger: /);
+      expect(shapeProblems(named("")).join()).toMatch(/^ledger: /);
+    });
   });
 });
 
@@ -450,6 +485,26 @@ describe("v0.2 ledger (§3)", () => {
     const stamps = [];
     for (let i = 0; i < 3; i++) stamps.push((await ledger.action(pay.signer, input)).entry.timestamp);
     expect(stamps).toEqual(["2027-01-01T00:00:05.000Z", "2027-01-01T00:00:05.000Z", "2027-01-01T00:00:09.000Z"]);
+  });
+
+  it("takes appends one at a time, however they are started", async () => {
+    const ledger = new SignedLedger("finance", clockFrom("2027-01-11T09:00:00.000Z"));
+    const act = (n: number) =>
+      ledger.action(fin.signer, { tool: "reforecastBudget", input: { n }, before: { n }, after: { n: n + 1 } });
+    // Started together: signing is asynchronous, and each has to wait for the one before it.
+    const written = await Promise.all([act(0), act(1), act(2), act(3)]);
+    expect(written.map((record) => record.entry.sequence)).toEqual([0, 1, 2, 3]);
+    expect(ledger.getRecords().map((record) => record.hash)).toEqual(written.map((record) => record.hash));
+    expect(await verifyLedger(ledger.export(), keys)).toMatchObject({ result: "verified", records: 4 });
+  });
+
+  it("goes on after an append that fails", async () => {
+    const ledger = new SignedLedger("finance", clockFrom("2027-01-11T09:00:00.000Z"));
+    const refused = ledger.append(fin.signer, { kind: "HEAD", body: { final: false } as never });
+    const next = ledger.checkpoint(fin.signer);
+    await expect(refused).rejects.toThrow(/malformed HEAD/);
+    expect((await next).entry.sequence).toBe(0);
+    expect(ledger.getRecords()).toHaveLength(1);
   });
 
   it("writes nothing once it is closed", async () => {
@@ -705,6 +760,17 @@ describe("v0.2 verifying one ledger (§8)", () => {
       expect(failed(result)).toContain("shape@finance#2");
     });
 
+    it("fails the shape of a record whose carried values have a key that is no digest", async () => {
+      const [exported] = (await workstream()).exports();
+      // `__proto__` is the one a schema library is likely to step over.
+      for (const key of ["__proto__", "constructor", "abc"]) {
+        const text = JSON.stringify(exported).replace('"values":{', `"values":{"${key}":{"x":1},`);
+        const result = await verifyLedger(JSON.parse(text), keys);
+        expect(failed(result), key).toContain("shape@hr#0");
+        expect(failed(result), key).not.toContain("content@hr#0");
+      }
+    });
+
     it("fails the content, and does not throw, when a shown value has no canonical form", async () => {
       const { exports } = await workstream();
       const finance = hostile(JSON.stringify(exports()[1]), (ledger) => {
@@ -863,6 +929,10 @@ describe("v0.2 verifying a workstream (§9)", () => {
       ["omar@example.com", "human", true],
       ["payroll-agent", "agent", true],
     ]);
+  });
+
+  it("finds no action under no task in the clean workstream", async () => {
+    expect((await verifyWorkstream((await workstream()).exports(), keys)).untasked).toEqual([]);
   });
 
   it("gives the same answer whatever order the ledgers come in", async () => {
@@ -1091,7 +1161,7 @@ describe("v0.2 verifying a workstream (§9)", () => {
           return [finL.export(), payL.export(), second.export()];
         },
         "handoff@payroll-2#0",
-        /already accepted in ledger payroll/,
+        /also accepted in ledger payroll$/,
       ],
       [
         "a task handed back twice",
@@ -1149,6 +1219,54 @@ describe("v0.2 verifying a workstream (§9)", () => {
       const finding = result.failures.find((failure) => at(failure) === where);
       expect(finding, failed(result).join(", ")).toBeDefined();
       expect(finding!.message).toMatch(message);
+    });
+
+    it("refuses a task taken up in two ledgers in both of them, whichever is supplied first", async () => {
+      const { finL, payL, task, clock } = await financeToPayroll();
+      const second = new SignedLedger("payroll-2", clock);
+      await second.accept(pay.signer, { record: task });
+      for (const order of [[finL, payL, second], [second, payL, finL], [payL, second, finL]]) {
+        const result = await verifyWorkstream(order.map((ledger) => ledger.export()), keys);
+        expect(failed(result).sort()).toEqual(["handoff@payroll#0", "handoff@payroll-2#0"]);
+      }
+    });
+
+    it("refuses a task that is declined and then taken up", async () => {
+      const clock = clockFrom("2027-02-01T09:00:00.000Z");
+      const finL = new SignedLedger("finance", clock);
+      const payL = new SignedLedger("payroll", clock);
+      const task = await finL.handoff(fin.signer, { to: { id: "payroll-agent" }, task: {}, scope: ["updatePayrollRecord"] });
+      await payL.return(pay.signer, task, { status: "declined" });
+      await payL.accept(pay.signer, { record: task });
+      const result = await verifyWorkstream([finL.export(), payL.export()], keys);
+      expect(failed(result)).toEqual(["handoff@payroll#1"]);
+      expect(result.failures[0].message).toMatch(/already handed back/);
+    });
+
+    it("refuses a task taken up in one ledger and declined in another, in both", async () => {
+      const { finL, payL, task, clock } = await financeToPayroll();
+      const second = new SignedLedger("payroll-2", clock);
+      await second.return(pay.signer, task, { status: "declined" });
+      for (const order of [[finL, payL, second], [second, finL, payL]]) {
+        const result = await verifyWorkstream(order.map((ledger) => ledger.export()), keys);
+        expect(failed(result).sort()).toEqual(["handoff@payroll#0", "handoff@payroll-2#0"]);
+        const message = (where: string): string => result.failures.find((failure) => at(failure) === where)!.message;
+        expect(message("handoff@payroll#0")).toMatch(/declined in ledger payroll-2/);
+        expect(message("handoff@payroll-2#0")).toMatch(/accepted in ledger payroll/);
+      }
+    });
+
+    it("lets a task be declined in two ledgers: neither took it up", async () => {
+      const clock = clockFrom("2027-02-01T09:00:00.000Z");
+      const finL = new SignedLedger("finance", clock);
+      const task = await finL.handoff(fin.signer, { to: { id: "payroll-agent" }, task: {}, scope: ["updatePayrollRecord"] });
+      const one = new SignedLedger("payroll", clock);
+      const two = new SignedLedger("payroll-2", clock);
+      await one.return(pay.signer, task, { status: "declined" });
+      await two.return(pay.signer, task, { status: "declined" });
+      const result = await verifyWorkstream([finL.export(), one.export(), two.export()], keys);
+      expect(result.result).toBe("verified");
+      expect(result.handoffs[0].state).toBe("declined");
     });
 
     it("refuses a handoff addressed to one key and taken up with another", async () => {
@@ -1298,6 +1416,47 @@ describe("v0.2 verifying a workstream (§9)", () => {
     });
   });
 
+  describe("what ran on nobody's say-so (§9.3, §9.4)", () => {
+    it("counts overlapping and nested reviews once, and leaves the gaps", async () => {
+      const ledger = new SignedLedger("finance", clockFrom("2027-02-01T09:00:00.000Z"));
+      for (let n = 0; n < 6; n++) {
+        await ledger.action(fin.signer, { tool: "reforecastBudget", input: { n }, before: { n }, after: { n: n + 1 } });
+      }
+      // records 0–5 are actions; the reviews below are records 6–9
+      await ledger.review(omar.signer, { from: 0, to: 1, verdict: "accepted" });
+      await ledger.review(omar.signer, { from: 1, to: 1, verdict: "accepted" });
+      await ledger.review(dana.signer, { from: 0, to: 0, verdict: "disputed" });
+      await ledger.review(omar.signer, { from: 4, to: 5, verdict: "accepted" });
+      const result = await verifyWorkstream([ledger.export()], keys);
+      expect(result.result).toBe("verified");
+      expect(result.unreviewed.map((action) => action.sequence)).toEqual([2, 3]);
+    });
+
+    it("takes hundreds of reviews that each cover the whole ledger before them", async () => {
+      // 600 reviews, each of everything so far: 180,000 record-reviews if they were counted one by one.
+      const ledger = new SignedLedger("finance", clockFrom("2027-02-01T09:00:00.000Z"));
+      await ledger.action(fin.signer, { tool: "reforecastBudget", input: {}, before: {}, after: {} });
+      for (let n = 1; n <= 600; n++) await ledger.review(omar.signer, { from: 0, to: n - 1, verdict: "accepted" });
+      const result = await verifyWorkstream([ledger.export()], keys);
+      expect(result.result).toBe("verified");
+      expect(result.unreviewed).toEqual([]);
+    });
+
+    it("lists the actions that ran under no task, with who signed them", async () => {
+      const { finL, task, exports } = await financeAtWork();
+      await finL.action(fin.signer, { tool: "reforecastBudget", input: {}, before: {}, after: {}, task }); // 1: under the task
+      await finL.action(fin.signer, { tool: "wireTransfer", input: {}, before: {}, after: {} }); // 2: under none
+      await finL.action(fin.signer, { tool: "wireTransfer", input: {}, before: {}, outcome: "held" }); // 3: held, so it did not run
+      const result = await verifyWorkstream(exports(), keys);
+      // Not a failure: no rule was broken. It is what the reader has to see,
+      // because "wireTransfer" is in no scope anyone handed this agent.
+      expect(result.result).toBe("verified");
+      expect(result.untasked.map(({ ledger, sequence, tool, signer }) => ({ ledger, sequence, tool, signer }))).toEqual([
+        { ledger: "finance", sequence: 2, tool: "wireTransfer", signer: "finance-agent" },
+      ]);
+    });
+  });
+
   describe("a ledger changed after someone else saw it (§9.2, §14.2)", () => {
     it("is the break of the ledger that changed, when the witness kept the record", async () => {
       const [hrExport, finExport, payExport] = (await workstream()).exports();
@@ -1367,6 +1526,28 @@ describe("v0.2 verifying a workstream (§9)", () => {
       expect(unchecked(result)).toEqual(["cited-entry@hr#-"]);
       // the handoff from HR travelled with finance's acceptance, so scope was still checked
       expect(result.ledgers.map((ledger) => ledger.result)).toEqual(["verified", "verified"]);
+    });
+
+    it("refuses a citation that places an entry in one ledger while the copy it carries belongs to another", async () => {
+      const { task } = await financeAtWork();
+      const write = async (placedIn: string): Promise<LedgerExportV2> => {
+        const finL = new SignedLedger("finance", clockFrom("2027-02-01T10:00:00.000Z"));
+        await finL.append(fin.signer, {
+          kind: "ACCEPT",
+          body: { accepts: task.hash, as: "task" },
+          intent: { taskRef: task.hash },
+          lineage: [...task.entry.lineage, "finance-agent"],
+          refs: [{ ledger: placedIn, entryHash: task.hash }],
+          content: { cited: [{ entry: task.entry, hash: task.hash, sig: task.sig }] },
+        });
+        return finL.export();
+      };
+      // HR's ledger is not supplied either time. Placed where the signed copy says it lives, the handoff is only unchecked.
+      const honest = await verifyWorkstream([await write("hr")], keys);
+      expect(honest).toMatchObject({ result: "inconclusive", failures: [], notSupplied: ["hr"] });
+      const moved = await verifyWorkstream([await write("somewhere-else")], keys);
+      expect(failed(moved)).toEqual(["cited-entry@finance#0"]);
+      expect(moved.failures[0].message).toMatch(/belongs to ledger hr/);
     });
 
     it("checks scope against a handoff it only has a copy of", async () => {

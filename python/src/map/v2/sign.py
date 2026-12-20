@@ -47,9 +47,18 @@ def base64url(data: bytes) -> str:
 
 
 def from_base64url(text: str) -> bytes:
+    """Decode base64url without padding.
+
+    Strict (RFC 4648 §3.5): the bits the last character does not use are
+    zero, so one sequence of bytes has one spelling and a signature cannot be
+    written a second way.
+    """
     if not isinstance(text, str) or not _BASE64URL.fullmatch(text) or len(text) % 4 == 1:
         raise ValueError("not base64url")
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    if base64url(data) != text:
+        raise ValueError("not canonical base64url")
+    return data
 
 
 def key_pair_from_seed(seed: bytes) -> tuple[Jwk, Jwk]:

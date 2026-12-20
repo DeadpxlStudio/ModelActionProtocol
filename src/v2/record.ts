@@ -22,7 +22,19 @@ const Timestamp = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, "expected YYYY-MM-DDTHH:MM:SS.sssZ");
 const Name = z.string().min(1);
-const LedgerId = z.string().min(1).max(128);
+
+/** How many Unicode code points a well-formed string holds. */
+function codePoints(text: string): number {
+  let count = 0;
+  for (const _ of text) count++;
+  return count;
+}
+
+// §3.2 — 1 to 128 code points, so that every implementation counts alike.
+const LedgerId = z
+  .string()
+  .min(1)
+  .refine((id) => codePoints(id) <= 128, "expected at most 128 characters");
 
 export const ActorSchema = z
   .object({
@@ -181,6 +193,23 @@ const ContentSchema = z
 export const RecordSchema: z.ZodType<SignedRecord> = z
   .object({ entry: EntrySchema, hash: Digest, sig: z.string(), content: ContentSchema.optional() })
   .strict() as unknown as z.ZodType<SignedRecord>;
+
+/**
+ * Check a record's own members (§3.1): `entry`, `hash`, `sig` and `content`.
+ * Returns the problems found. The entry's own rules are `shapeProblems`.
+ */
+export function recordProblems(candidate: unknown): string[] {
+  const parsed = RecordSchema.safeParse(candidate);
+  if (!parsed.success) {
+    return parsed.error.issues.map((issue) => `${issue.path.length ? issue.path.join(".") : "record"}: ${issue.message}`);
+  }
+  // The schema library steps over a member named `__proto__` when it reads a
+  // lookup, so the keys of `content.values` are checked here as well.
+  const values = (candidate as { content?: { values?: Record<string, unknown> } }).content?.values;
+  return Object.keys(values ?? {})
+    .filter((key) => !/^[0-9a-f]{64}$/.test(key))
+    .map((key) => `content.values.${key}: is not a digest`);
+}
 
 /** A public key and the actor it speaks for (§7). */
 export interface KeySetRow {

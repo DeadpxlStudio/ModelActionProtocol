@@ -104,7 +104,7 @@ ignores.
 
 - `v` is the constant string `"0.2"`.
 - `ledger` is the id of the ledger the entry belongs to: any string of 1 to
-  128 characters, the same in every entry of the ledger. A UUID is
+  128 Unicode code points, the same in every entry of the ledger. A UUID is
   **RECOMMENDED**.
 - `sequence` counts from 0. `parentHash` is the `hash` of the previous
   record, or 64 zeros for the first.
@@ -414,7 +414,11 @@ record.sig = BASE64URL(UTF8(header)) || ".." || BASE64URL(signature)
 - The algorithm is Ed25519 (RFC 8032). A writer **MUST** use the `alg` value
   `Ed25519` (RFC 9864). A verifier **MUST** also accept `EdDSA` (RFC 8037)
   when the key's curve is Ed25519, and **MUST** reject every other value.
-- `BASE64URL` is base64url without padding (RFC 7515 §2).
+- `BASE64URL` is base64url without padding (RFC 7515 §2). A verifier
+  **MUST** reject a `sig`, and a key, that is not in exactly that form:
+  padded, holding a character outside the alphabet, or with a bit set that
+  its last character does not use (RFC 4648 §3.5). A signature then has one
+  spelling, and so has a key.
 - The header **MUST** contain `alg` and `kid` and **SHOULD** contain nothing
   else. A writer **MUST** serialize it as canonical JSON, so that two
   writers produce the same `sig`. A verifier **MUST** reject a header with a
@@ -504,10 +508,14 @@ For a `HANDOFF` *h* signed by actor *A* and addressed to actor *B*:
    an actor whose `id` is *h*'s `to.id`, and whose `kid` is *h*'s `to.kid`
    when that is given. There is at most one for a given *h*, in one ledger:
    a task is taken up once, and the work under it is recorded in one place.
+   Where two ledgers each hold one, both are broken: nothing orders two
+   ledgers, so nothing says which came first.
 2. A `RETURN` with `handoff` = *h* **MUST** be signed by that same actor. It
    **MUST** come after that actor's `ACCEPT` of *h* in the same ledger,
    unless its `status` is `declined`, in which case there **MUST NOT** be an
-   `ACCEPT`. A ledger holds at most one for a given *h*.
+   `ACCEPT` of *h* at all: not before it, not after it, and not in another
+   ledger. Where one ledger declines *h* and another accepts it, both are
+   broken. A ledger holds at most one `RETURN` for a given *h*.
 3. An `ACCEPT` with `as: "result"` and `accepts` = *r* **MUST** be signed by
    the actor that signed the `HANDOFF` that *r* answers, in the ledger that
    holds that `HANDOFF`.
@@ -555,11 +563,13 @@ The rule is one of burden: whoever cites carries the proof. An actor that
 keeps the copy can show which ledger changed. One that does not has only
 its own word, and its own word is what is in question.
 
-If the verifier does not have ledger *L*, a `cited` copy that verifies is
-enough for the rules of §9.1 and §9.3 to run on that entry. The result lists
-ledger *L* as not supplied and is **inconclusive** at best (§11): whether
-*L* still holds the record, and what authority stood behind it there, were
-not checked.
+If the verifier does not have ledger *L*, a `cited` copy that verifies and
+names *L* as its ledger is enough for the rules of §9.1 and §9.3 to run on
+that entry. The result lists ledger *L* as not supplied and is
+**inconclusive** at best (§11): whether *L* still holds the record, and what
+authority stood behind it there, were not checked. A copy that names a
+different ledger contradicts the row, and **ledger *M* is broken**: the copy
+is signed and the row is only *M*'s word.
 
 ### 9.3 Lineage only extends; scope only narrows
 
@@ -574,6 +584,13 @@ For an entry *e* with `intent.taskRef` = *h*:
 
 For an entry with no `intent.taskRef`, `lineage` **MUST** be exactly
 `[actor.id]`.
+
+An `ACTION` with no `intent.taskRef` claims no task. No scope applies to it,
+and nothing stands behind it but its signer. That is not a failure: an
+actor may have work of its own. But an actor that holds a task could step
+outside the task's scope simply by leaving the task out, so a verifier
+lists every such action that ran (§11), and whoever reads the result
+decides whether that signer was entitled to act alone.
 
 ### 9.4 A human decision is a signed entry
 
@@ -637,8 +654,8 @@ they report the same findings. Messages are for people and are not compared.
 
 The result also carries, as information and not as failures: the roots and
 who signed them, the keys that were trusted and on what basis, the state of
-each handoff, the actions that are unreviewed, and whether each ledger is
-closed.
+each handoff, the actions that are unreviewed, the actions that ran under no
+task (§9.3), and whether each ledger is closed.
 
 ---
 
@@ -726,6 +743,19 @@ nothing more.
 Rotation, expiry and revocation are not in v0.2. A key set is a snapshot,
 and a verifier that is handed a compromised key has no way to know.
 
+### 14.7 A break names a ledger, not a culprit
+
+§9.2 reports a ledger as broken when someone else holds a signed record
+that belongs to it and that it does not hold. Two things can make that so:
+whoever keeps the ledger dropped the record, or whoever signed the record
+never gave it to them. Where one actor both signs and keeps the ledger,
+those are the same party and the finding is theirs. Where a ledger holds
+entries signed by others, such as a person's approval in an agent's ledger,
+the finding says that the ledger and the signed record disagree. It does not
+say which party caused it, and two actors who sign together can make a
+third one's ledger look incomplete. v0.2 does not name who keeps a ledger
+(§15, question 8).
+
 ---
 
 ## 15. Open questions
@@ -750,6 +780,13 @@ and a verifier that is handed a compromised key has no way to know.
    the key was valid, checked against the chain's order.
 7. **Reviews of other ledgers.** A `REVIEW` covers the ledger it is written
    to. A reviewer with their own ledger cannot yet review someone else's.
+8. **Who keeps a ledger.** An entry names its signer. Nothing names the
+   party that holds the ledger and decides what is appended to it. Binding a
+   ledger to a keeper's key, with the keeper countersigning what others
+   append, would let §9.2 say who dropped a record (§14.7).
+9. **Acting outside a task.** An action that claims no task is listed, not
+   failed (§9.3). A verifier could instead be told which actors may act on
+   their own authority, and fail the rest.
 
 ---
 

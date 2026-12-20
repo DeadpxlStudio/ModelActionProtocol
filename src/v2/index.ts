@@ -19,6 +19,7 @@ export {
   RefSchema,
   EntrySchema,
   RecordSchema,
+  recordProblems,
   shapeProblems,
   canonical,
   digest,

@@ -11,7 +11,7 @@
 // "could not check" up to verified or down to broken.
 // =============================================================================
 
-import { GENESIS_HASH, KeySetSchema, RecordSchema, digest, canonical, shapeProblems, uncanonical } from "./record.js";
+import { GENESIS_HASH, KeySetSchema, digest, canonical, recordProblems, shapeProblems, uncanonical } from "./record.js";
 import type { Entry, EntryOf, KeySet, KeySetRow, LedgerExportV2, Ref, SignedRecord } from "./record.js";
 import { verifyDetached } from "./sign.js";
 
@@ -75,6 +75,11 @@ export interface WorkstreamResult {
   handoffs: Array<{ ledger: string; sequence: number; hash: string; from: string; to: string; state: HandoffState }>;
   /** Actions that ran and that no human review covers. */
   unreviewed: Array<{ ledger: string; sequence: number; hash: string; tool: string }>;
+  /**
+   * Actions that ran under no task. No handoff stands behind them and no
+   * scope applies to them: they ran on their signer's own authority.
+   */
+  untasked: Array<{ ledger: string; sequence: number; hash: string; tool: string; signer: string }>;
   /** Ledgers that entries cite and that were not supplied. */
   notSupplied: string[];
   /** Who signed, and whether the key set vouches for the key. */
@@ -207,12 +212,11 @@ async function passLedger(exported: unknown, keys: Map<string, KeySetRow>, fallb
     const raw = records[i];
     const rawHash = (raw as { hash?: unknown } | null)?.hash;
 
-    // 1. Shape
-    const problems = shapeProblems((raw as { entry?: unknown } | null)?.entry);
-    const parsed = RecordSchema.safeParse(raw);
-    if (problems.length > 0 || !parsed.success) {
-      const all = problems.length > 0 ? problems : parsed.error!.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
-      for (const problem of all) fail(problem.startsWith("lineage") ? "lineage" : "shape", problem, i);
+    // 1. Shape: the entry first, then the record around it
+    const entryProblems = shapeProblems((raw as { entry?: unknown } | null)?.entry);
+    const problems = entryProblems.length > 0 ? entryProblems : recordProblems(raw);
+    if (problems.length > 0) {
+      for (const problem of problems) fail(problem.startsWith("lineage") ? "lineage" : "shape", problem, i);
       pass.ordered.push(undefined);
       // A malformed record still occupies its place in the chain.
       previousHash = typeof rawHash === "string" ? rawHash : undefined;
@@ -416,11 +420,21 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
     roots: [],
     handoffs: [],
     unreviewed: [],
+    untasked: [],
     notSupplied: [],
     signers: [],
   };
   const notSupplied = new Set<string>();
-  const accepted = new Map<string, string>(); // handoff hash → the ledger that holds its ACCEPT
+  const accepted = new Map<string, string>(); // handoff hash → a ledger that holds its ACCEPT
+  // Where each handoff was taken up and where it was declined, in every ledger (§9.1 rules 1 and 2).
+  type Place = { ledger: string; sequence: number };
+  const takenUp = new Map<string, Place[]>();
+  const declined = new Map<string, Place[]>();
+  const noted = (places: Map<string, Place[]>, hash: string): Place[] => {
+    let list = places.get(hash);
+    if (list === undefined) places.set(hash, (list = []));
+    return list;
+  };
   const returned = new Map<string, "completed" | "failed" | "declined">();
   const closed = new Set<string>(); // handoff hashes whose result was accepted
 
@@ -479,8 +493,14 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
       if (home === undefined) {
         notSupplied.add(row.ledger);
         const copy = copyOf(row.entryHash);
-        if (copy !== undefined) entry = copy.record.entry;
-        else skip("cited-entry", `${field} names ${short(row.entryHash)} in ledger ${row.ledger}, which was not supplied`, citing.index);
+        if (copy === undefined) {
+          skip("cited-entry", `${field} names ${short(row.entryHash)} in ledger ${row.ledger}, which was not supplied`, citing.index);
+        } else if (copy.record.entry.ledger !== row.ledger) {
+          // The row and the signed copy disagree about where the entry lives, and the copy is the one that is signed.
+          fail("cited-entry", `${field} places ${short(row.entryHash)} in ledger ${row.ledger}; the copy it travels with belongs to ledger ${copy.record.entry.ledger}`, citing.index);
+        } else {
+          entry = copy.record.entry;
+        }
       } else {
         const there = home.byHash.get(row.entryHash);
         entry = there !== undefined ? there.record.entry : missing(row.entryHash, row, citing, `${field} names`);
@@ -512,7 +532,8 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
     const acceptedHere = new Map<string, number>();
     const returnedHere = new Map<string, number>();
     const spentApprovals = new Set<string>();
-    const reviewed = new Set<number>();
+    // Review coverage as a tally of ranges: +1 where a reviewed range starts, −1 after it ends.
+    const covered = new Int32Array(pass.ordered.length + 1);
     const unavailableTasks = new Map<string, number>();
 
     for (const checked of pass.ordered) {
@@ -549,16 +570,17 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
           const isAccept = entry.kind === "ACCEPT" && entry.body.as === "task";
           const isReturn = entry.kind === "RETURN";
           if (isAccept) {
-            const elsewhere = accepted.get(taskRef);
             if (acceptedHere.has(taskRef)) fail("handoff", "accepts a handoff it has already accepted", i);
-            else if (elsewhere !== undefined) fail("handoff", `accepts a handoff already accepted in ledger ${elsewhere}`, i);
+            else if (returnedHere.has(taskRef)) fail("handoff", "accepts a handoff it has already handed back", i);
             else acceptedHere.set(taskRef, i);
-            if (elsewhere === undefined) accepted.set(taskRef, ledgerId);
+            noted(takenUp, taskRef).push({ ledger: ledgerId, sequence: i });
+            if (!accepted.has(taskRef)) accepted.set(taskRef, ledgerId);
           } else if (isReturn) {
             if (returnedHere.has(taskRef)) fail("handoff", "returns a handoff it has already returned", i);
             else if (entry.body.status === "declined" && acceptedHere.has(taskRef)) fail("handoff", "declines a handoff it accepted", i);
             else if (entry.body.status !== "declined" && !acceptedHere.has(taskRef)) fail("handoff", "returns a handoff it never accepted", i);
             if (!returnedHere.has(taskRef)) returnedHere.set(taskRef, i);
+            if (entry.body.status === "declined") noted(declined, taskRef).push({ ledger: ledgerId, sequence: i });
             returned.set(taskRef, entry.body.status);
           } else {
             if (!acceptedHere.has(taskRef)) fail("handoff", "works under a handoff it has not accepted", i);
@@ -621,7 +643,8 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
       if (entry.kind === "REVIEW" && checked.signature === "verified") {
         const { from, to, toHash } = entry.body;
         if (to < i && pass.ordered[to]?.record.hash === toHash) {
-          for (let n = from; n <= to; n++) reviewed.add(n);
+          covered[from] += 1;
+          covered[to + 1] -= 1;
         }
       }
 
@@ -668,12 +691,43 @@ export async function verifyWorkstream(exports: unknown[], keys: KeySet): Promis
       });
     }
 
-    for (const checked of pass.ordered) {
+    let reviews = 0; // how many verified reviews cover the record at hand
+    for (let n = 0; n < pass.ordered.length; n++) {
+      reviews += covered[n];
+      const checked = pass.ordered[n];
       if (checked === undefined) continue;
       const { entry } = checked.record;
-      if (entry.kind === "ACTION" && entry.body.outcome !== "held" && !reviewed.has(checked.index)) {
-        result.unreviewed.push({ ledger: ledgerId, sequence: checked.index, hash: checked.record.hash, tool: entry.body.tool });
+      if (entry.kind !== "ACTION" || entry.body.outcome === "held") continue;
+      if (reviews === 0) {
+        result.unreviewed.push({ ledger: ledgerId, sequence: n, hash: checked.record.hash, tool: entry.body.tool });
       }
+      if (entry.intent?.taskRef === undefined) {
+        result.untasked.push({ ledger: ledgerId, sequence: n, hash: checked.record.hash, tool: entry.body.tool, signer: entry.actor.id });
+      }
+    }
+  }
+
+  // ── §9.1 rules 1 and 2, across ledgers ───────────────────────────────────────
+  // A task is taken up once, in one ledger, and a task that was declined was
+  // never taken up. Nothing orders two ledgers, so nothing says which of two
+  // such entries came first: each is a failure where it stands, whatever
+  // order the ledgers were supplied in.
+  const failAt = (place: Place, message: string) =>
+    byId.get(place.ledger)!.result.failures.push({ ledger: place.ledger, sequence: place.sequence, check: "handoff", message });
+  const elsewhere = (places: Place[] | undefined, here: string): string[] =>
+    [...new Set((places ?? []).map((place) => place.ledger).filter((ledger) => ledger !== here))].sort();
+  for (const [hash, places] of takenUp) {
+    for (const place of places) {
+      const also = elsewhere(places, place.ledger);
+      if (also.length > 0) failAt(place, `accepts a handoff that is also accepted in ledger ${also.join(", ")}`);
+      const refused = elsewhere(declined.get(hash), place.ledger);
+      if (refused.length > 0) failAt(place, `accepts a handoff that is declined in ledger ${refused.join(", ")}`);
+    }
+  }
+  for (const [hash, places] of declined) {
+    for (const place of places) {
+      const taken = elsewhere(takenUp.get(hash), place.ledger);
+      if (taken.length > 0) failAt(place, `declines a handoff that is accepted in ledger ${taken.join(", ")}`);
     }
   }
 

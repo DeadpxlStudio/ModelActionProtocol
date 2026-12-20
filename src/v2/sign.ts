@@ -43,6 +43,11 @@ export function base64url(bytes: Uint8Array): string {
 
 const BASE64URL = /^[A-Za-z0-9_-]*$/;
 
+/**
+ * Decode base64url without padding. Strict (RFC 4648 §3.5): the bits the
+ * last character does not use are zero, so one sequence of bytes has one
+ * spelling and a signature cannot be written a second way.
+ */
 export function fromBase64url(text: string): Uint8Array {
   if (!BASE64URL.test(text) || text.length % 4 === 1) {
     throw new Error("not base64url");
@@ -50,6 +55,9 @@ export function fromBase64url(text: string): Uint8Array {
   const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  if (base64url(bytes) !== text) {
+    throw new Error("not canonical base64url");
+  }
   return bytes;
 }
 
@@ -187,14 +195,21 @@ export async function verifyDetached(
     return { ok: false, reason: "signature is not 64 bytes" };
   }
 
+  // The key is read here, by the same strict rule as the signature, and
+  // handed over as bytes: what counts as a key does not depend on how lenient
+  // a platform's own JWK reader is.
+  let keyBytes: Uint8Array;
   try {
-    const key = await crypto.subtle.importKey(
-      "jwk",
-      { kty: "OKP", crv: "Ed25519", x: publicJwk.x },
-      "Ed25519",
-      false,
-      ["verify"]
-    );
+    keyBytes = fromBase64url(publicJwk.x);
+  } catch {
+    return { ok: false, reason: "key could not be used: x is not base64url-encoded" };
+  }
+  if (keyBytes.length !== 32) {
+    return { ok: false, reason: "key could not be used: an Ed25519 public key is 32 bytes" };
+  }
+
+  try {
+    const key = await crypto.subtle.importKey("raw", forCrypto(keyBytes), "Ed25519", false, ["verify"]);
     const valid = await crypto.subtle.verify(
       "Ed25519",
       key,

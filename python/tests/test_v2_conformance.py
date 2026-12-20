@@ -67,7 +67,9 @@ def test_case(case: dict[str, Any]) -> None:
     expected = case["expect"]
 
     assert result["result"] == expected["result"]
-    assert {ledger["ledger"]: ledger["result"] for ledger in result["ledgers"]} == expected["ledgers"]
+    assert {ledger["ledger"]: ledger["result"] for ledger in result["ledgers"]} == expected[
+        "ledgers"
+    ]
     assert placed(result["failures"]) == placed(expected["failures"])
     assert placed(result["unchecked"]) == placed(expected["unchecked"])
     assert result["notSupplied"] == expected["notSupplied"]
@@ -76,7 +78,8 @@ def test_case(case: dict[str, Any]) -> None:
         assert len({where(finding) for finding in findings}) == len(findings)
     if "roots" in expected:
         assert [
-            {key: root[key] for key in ("ledger", "sequence", "signer", "to")} for root in result["roots"]
+            {key: root[key] for key in ("ledger", "sequence", "signer", "to")}
+            for root in result["roots"]
         ] == expected["roots"]
     if "handoffs" in expected:
         assert [
@@ -84,8 +87,14 @@ def test_case(case: dict[str, Any]) -> None:
         ] == expected["handoffs"]
     if "unreviewed" in expected:
         assert [
-            {key: action[key] for key in ("ledger", "sequence", "tool")} for action in result["unreviewed"]
+            {key: action[key] for key in ("ledger", "sequence", "tool")}
+            for action in result["unreviewed"]
         ] == expected["unreviewed"]
+    if "untasked" in expected:
+        assert [
+            {key: action[key] for key in ("ledger", "sequence", "tool", "signer")}
+            for action in result["untasked"]
+        ] == expected["untasked"]
 
 
 def test_one_changed_character_breaks_the_clean_workstream() -> None:

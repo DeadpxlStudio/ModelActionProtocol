@@ -54,7 +54,8 @@
             "sequence": 1,
             "tool": "updatePayrollRecord"
           }
-        ]
+        ],
+        "untasked": []
       }
     },
     {

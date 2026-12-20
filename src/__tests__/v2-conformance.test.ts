@@ -38,6 +38,7 @@ interface Case {
     roots?: Array<{ ledger: string; sequence: number; signer: string; to: string }>;
     handoffs?: Array<{ from: string; to: string; state: string }>;
     unreviewed?: Array<{ ledger: string; sequence: number; tool: string }>;
+    untasked?: Array<{ ledger: string; sequence: number; tool: string; signer: string }>;
   };
 }
 
@@ -81,6 +82,9 @@ describe("v0.2 fixtures", () => {
       }
       if (expected.unreviewed !== undefined) {
         expect(result.unreviewed.map(({ ledger, sequence, tool }) => ({ ledger, sequence, tool }))).toEqual(expected.unreviewed);
+      }
+      if (expected.untasked !== undefined) {
+        expect(result.untasked.map(({ ledger, sequence, tool, signer }) => ({ ledger, sequence, tool, signer }))).toEqual(expected.untasked);
       }
     });
   });

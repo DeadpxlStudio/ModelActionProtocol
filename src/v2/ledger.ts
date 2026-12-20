@@ -89,6 +89,8 @@ export class SignedLedger {
   readonly id: string;
   private readonly records: SignedRecord[] = [];
   private readonly clock: () => string;
+  /** Settles when the append in progress, and every one queued behind it, is done. */
+  private turn: Promise<unknown> = Promise.resolve();
 
   /**
    * `clock` returns the time as §3.2 writes it. It is there for fixtures
@@ -142,8 +144,19 @@ export class SignedLedger {
    * Sign an entry and append it. Sequence, parent hash, ledger id and
    * timestamp are filled in here; the entry is checked against §3 and §4
    * before it is signed, so a malformed entry is never written.
+   *
+   * Appends take turns, in the order they were asked for. Signing is
+   * asynchronous: without turns, two appends started together would both
+   * read the same parent and write the same sequence. An append that fails
+   * rejects for its caller and does not hold up the ones behind it.
    */
-  async append<K extends Kind>(signer: Signer, draft: Draft<K>): Promise<SignedRecord<K>> {
+  append<K extends Kind>(signer: Signer, draft: Draft<K>): Promise<SignedRecord<K>> {
+    const mine = this.turn.then(() => this.appendInTurn(signer, draft));
+    this.turn = mine.catch(() => undefined);
+    return mine;
+  }
+
+  private async appendInTurn<K extends Kind>(signer: Signer, draft: Draft<K>): Promise<SignedRecord<K>> {
     if (this.closed) {
       throw new Error(`MAP: ledger ${this.id} is closed`);
     }

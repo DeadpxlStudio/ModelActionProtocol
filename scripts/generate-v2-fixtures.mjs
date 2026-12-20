@@ -259,6 +259,8 @@ const cases = [
       roots: [{ ledger: "hr", sequence: 0, signer: "dana@example.com", to: "hr-agent" }],
       handoffs: ALL_CLOSED,
       unreviewed: PAYROLL_UNREVIEWED,
+      // every action here was done under a task someone handed over
+      untasked: [],
     },
   },
   {

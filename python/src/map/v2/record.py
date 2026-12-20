@@ -32,12 +32,12 @@ MAX_DEPTH = 64
 _MAX_SAFE_INTEGER = 2**53 - 1
 
 
-class _NoCanonicalForm(Exception):
+class _NoCanonicalFormError(Exception):
     """Carries the reason a value has no canonical form."""
 
 
 def _as_read(value: Any, depth: int = 0) -> Any:
-    """The value as §5 reads it, or ``_NoCanonicalForm``.
+    """The value as §5 reads it, or ``_NoCanonicalFormError``.
 
     Numbers are IEEE 754 doubles. Python keeps an integer of any size, so an
     integer no double can hold exactly is read as the nearest double, which
@@ -48,7 +48,7 @@ def _as_read(value: Any, depth: int = 0) -> Any:
         return value
     if isinstance(value, str):
         if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
-            raise _NoCanonicalForm("holds a string that is not well-formed Unicode")
+            raise _NoCanonicalFormError("holds a string that is not well-formed Unicode")
         return value
     if isinstance(value, int):
         if -_MAX_SAFE_INTEGER <= value <= _MAX_SAFE_INTEGER:
@@ -56,25 +56,25 @@ def _as_read(value: Any, depth: int = 0) -> Any:
         try:
             return float(value)
         except OverflowError:
-            raise _NoCanonicalForm("holds a number that is not finite") from None
+            raise _NoCanonicalFormError("holds a number that is not finite") from None
     if isinstance(value, float):
         if value != value or value in (float("inf"), float("-inf")):
-            raise _NoCanonicalForm("holds a number that is not finite")
+            raise _NoCanonicalFormError("holds a number that is not finite")
         return value
     if isinstance(value, (list, dict)):
         if depth >= MAX_DEPTH:
-            raise _NoCanonicalForm(f"nests deeper than {MAX_DEPTH} levels")
+            raise _NoCanonicalFormError(f"nests deeper than {MAX_DEPTH} levels")
         if isinstance(value, list):
             return [_as_read(item, depth + 1) for item in value]
         read: dict[str, Any] = {}
         for key, item in value.items():
             if not isinstance(key, str):
-                raise _NoCanonicalForm("holds a value that is not JSON")
+                raise _NoCanonicalFormError("holds a value that is not JSON")
             if any(0xD800 <= ord(char) <= 0xDFFF for char in key):
-                raise _NoCanonicalForm("holds a member name that is not well-formed Unicode")
+                raise _NoCanonicalFormError("holds a member name that is not well-formed Unicode")
             read[key] = _as_read(item, depth + 1)
         return read
-    raise _NoCanonicalForm("holds a value that is not JSON")
+    raise _NoCanonicalFormError("holds a value that is not JSON")
 
 
 def uncanonical(value: Any) -> str | None:
@@ -87,7 +87,7 @@ def uncanonical(value: Any) -> str | None:
     """
     try:
         _as_read(value)
-    except _NoCanonicalForm as error:
+    except _NoCanonicalFormError as error:
         return str(error)
     return None
 
@@ -100,7 +100,7 @@ def canonical(value: Any) -> str:
     """
     try:
         read = _as_read(value)
-    except _NoCanonicalForm as error:
+    except _NoCanonicalFormError as error:
         raise ValueError(f"MAP: the value {error} and has no digest") from None
     return canonical_str(read)
 
@@ -149,8 +149,8 @@ def _name(value: Any, path: tuple[Any, ...], out: Problems) -> None:
 
 
 def _ledger_id(value: Any, path: tuple[Any, ...], out: Problems) -> None:
-    # The limit counts UTF-16 code units, as the reference implementation's does.
-    if not (isinstance(value, str) and 1 <= len(value.encode("utf-16-le", "surrogatepass")) // 2 <= 128):
+    # §3.2 — 1 to 128 code points, so that every implementation counts alike.
+    if not (isinstance(value, str) and 1 <= len(value) <= 128):
         out.append(_at(path, "expected a string of 1 to 128 characters"))
 
 
