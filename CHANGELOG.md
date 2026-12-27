@@ -110,6 +110,25 @@ The rollback rule is the one the Python implementation has had since 0.1.0-rc2: 
 - **Distribution sample fixtures** at `apps/verifier/public/` — refund-flow ledger (valid + tampered) for the verifier's "try a sample" buttons. Conformance fixtures in `spec/fixtures/v0.1/` remain canonical.
 - npm workspaces wiring (`packages/*`, `apps/*`).
 
+### Added — MAP v0.2, working draft
+
+Not frozen. The format can still change, and a v0.2 ledger written today may not verify under the final text. v0.1 and everything in this release that serves it are unaffected; none of it depends on the draft.
+
+- **The draft:** `spec/SPEC-v0.2-draft.md`. Every entry signed and hashed whole; handoffs committed in both agents' ledgers; human decisions as signed entries; status derived, never rewritten; three results. §14 says what it does not prove and §15 lists the open questions.
+- **TypeScript**, as `@model-action-protocol/core/v2`: `SignedLedger` writes signed records of every kind; `verifyLedger` and `verifyWorkstream` check them; `readJson` reads a file the one way §12.1 allows. Ed25519 comes from the platform's WebCrypto, with no new dependency.
+- **Python**, as `map.v2`, with the optional `v2` extra (`cryptography`): `verify_ledger`, `verify_workstream` and `read_json`. Python does not write v0.2 ledgers yet.
+- **Fixtures and vectors:** `spec/fixtures/v0.2/` holds an HR → finance → payroll workstream, its key set, and five altered copies, each with the result it must give. `spec/vectors/v0.2/reading.json` holds 70 files and whether a reader must take or refuse each.
+- **CLI:** `map verify a.json b.json … --keys keys.json` verifies v0.2 ledgers as one workstream. Exit code `3` means inconclusive: nothing failed, and something could not be checked.
+- **Verifier app:** a `/workstream` page with a lane per ledger, the handoffs between them, review coverage, approvals, and what can still be undone.
+- **CI:** `npm run test:differential-v2`. The two verifiers check 2,000 random and damaged workstreams per run and must agree on every finding. Every named kind of damage (164) is the focus of a case in turn, so each is applied seven or eight times a run, and a run in which one finds no place fails.
+- **`python/scripts/mutate_v2.py`** checks that test. It seeds 129 bugs into the Python verifier, each into a copy of its own, and runs the differential on each at CI's size. The differential catches 125; the other four cannot change a finding, and the script says why for each.
+
+Three things the differential test found while the draft was written. Each is now a rule of the draft:
+
+- **The two languages read JSON differently.** Handed the 70 files in `reading.json`, `JSON.parse` disagrees with the rules on 10 and `json.loads` on 12. Both implementations now read through one small function that follows §12.1.
+- **A signature header had more than one spelling.** A header carrying a 5,000-digit member verified in TypeScript and failed in Python. §6 now allows one spelling: the canonical JSON of `alg` and `kid` alone, compared as text.
+- **A key of small order verified anything.** With such a key in the key set, one fixed signature verified for every entry, in both languages. §7 now takes only a point of the prime-order subgroup.
+
 ### Docs
 
 - `README.md`, `ROADMAP.md`, `python/README.md` and `packages/cli/README.md` now say what v0.1 does and does not do: nothing is signed; agent identity and approval are data shapes, not enforcement; Python records actions and does not execute them; the CLI is not on npm.

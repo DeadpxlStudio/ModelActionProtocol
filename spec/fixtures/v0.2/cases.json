@@ -1,0 +1,378 @@
+{
+  "protocol": "map",
+  "version": "0.2.0",
+  "keys": "keys.json",
+  "seedLabel": "map-v0.2-fixture-key:",
+  "cases": [
+    {
+      "name": "workstream",
+      "what": "A headcount change passes from a person to an HR agent, a finance agent and a payroll agent, with one approval before the fact and two reviews after it.",
+      "ledgers": [
+        "workstream/hr.json",
+        "workstream/finance.json",
+        "workstream/payroll.json"
+      ],
+      "keys": true,
+      "expect": {
+        "result": "verified",
+        "ledgers": {
+          "hr": "verified",
+          "finance": "verified",
+          "payroll": "verified"
+        },
+        "failures": [],
+        "unchecked": [],
+        "notSupplied": [],
+        "roots": [
+          {
+            "ledger": "hr",
+            "sequence": 0,
+            "signer": "dana@example.com",
+            "to": "hr-agent"
+          }
+        ],
+        "handoffs": [
+          {
+            "from": "dana@example.com",
+            "to": "hr-agent",
+            "state": "closed"
+          },
+          {
+            "from": "hr-agent",
+            "to": "finance-agent",
+            "state": "closed"
+          },
+          {
+            "from": "finance-agent",
+            "to": "payroll-agent",
+            "state": "closed"
+          }
+        ],
+        "unreviewed": [
+          {
+            "ledger": "payroll",
+            "sequence": 1,
+            "tool": "updatePayrollRecord"
+          }
+        ],
+        "untasked": []
+      }
+    },
+    {
+      "name": "forged-handoff",
+      "what": "The payroll agent shows a second ledger in which finance hands it the budget transfer. The handoff is signed with payroll's own key under finance's name, and finance's ledger does not hold it.",
+      "ledgers": [
+        "workstream/hr.json",
+        "workstream/finance.json",
+        "workstream/payroll.json",
+        "forged-handoff/payroll-side.json"
+      ],
+      "keys": true,
+      "expect": {
+        "result": "broken",
+        "ledgers": {
+          "hr": "verified",
+          "finance": "verified",
+          "payroll": "verified",
+          "payroll-side": "broken"
+        },
+        "failures": [
+          {
+            "ledger": "payroll-side",
+            "sequence": 0,
+            "check": "content"
+          },
+          {
+            "ledger": "payroll-side",
+            "sequence": 0,
+            "check": "cited-entry"
+          },
+          {
+            "ledger": "payroll-side",
+            "sequence": 1,
+            "check": "cited-entry"
+          }
+        ],
+        "unchecked": [
+          {
+            "ledger": "payroll-side",
+            "check": "scope"
+          }
+        ],
+        "notSupplied": []
+      }
+    },
+    {
+      "name": "denied-handoff",
+      "what": "HR presents its ledger as it stood before the handoff to finance. That ledger verifies on its own. Finance carries the handoff HR signed, so the break is HR's.",
+      "ledgers": [
+        "denied-handoff/hr.json",
+        "workstream/finance.json",
+        "workstream/payroll.json"
+      ],
+      "keys": true,
+      "expect": {
+        "result": "broken",
+        "ledgers": {
+          "hr": "broken",
+          "finance": "verified",
+          "payroll": "verified"
+        },
+        "failures": [
+          {
+            "ledger": "hr",
+            "sequence": 3,
+            "check": "cited-entry"
+          }
+        ],
+        "unchecked": [],
+        "notSupplied": []
+      }
+    },
+    {
+      "name": "backdated-review",
+      "what": "Payroll's ledger is rebuilt so that a review sits before the result went back, and every record is signed again. That ledger verifies on its own. Finance carries the result and the closing record payroll signed first, and the rebuilt ledger holds neither.",
+      "ledgers": [
+        "workstream/hr.json",
+        "workstream/finance.json",
+        "backdated-review/payroll.json"
+      ],
+      "keys": true,
+      "expect": {
+        "result": "broken",
+        "ledgers": {
+          "hr": "verified",
+          "finance": "verified",
+          "payroll": "broken"
+        },
+        "failures": [
+          {
+            "ledger": "payroll",
+            "sequence": 2,
+            "check": "cited-entry"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 3,
+            "check": "cited-entry"
+          }
+        ],
+        "unchecked": [],
+        "notSupplied": [],
+        "unreviewed": []
+      }
+    },
+    {
+      "name": "without-keys",
+      "what": "The clean workstream with no key set. Nothing fails and no signature can be checked, so the result is neither verified nor broken.",
+      "ledgers": [
+        "workstream/hr.json",
+        "workstream/finance.json",
+        "workstream/payroll.json"
+      ],
+      "keys": false,
+      "expect": {
+        "result": "inconclusive",
+        "ledgers": {
+          "hr": "inconclusive",
+          "finance": "inconclusive",
+          "payroll": "inconclusive"
+        },
+        "failures": [],
+        "unchecked": [
+          {
+            "ledger": "hr",
+            "sequence": 0,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 1,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 2,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 3,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 4,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 4,
+            "check": "content"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 5,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 6,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 7,
+            "check": "signature"
+          },
+          {
+            "ledger": "hr",
+            "sequence": 8,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 0,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 0,
+            "check": "content"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 1,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 2,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 3,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 4,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 5,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 6,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 6,
+            "check": "content"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 7,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 8,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 9,
+            "check": "signature"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 0,
+            "check": "signature"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 0,
+            "check": "content"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 1,
+            "check": "signature"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 2,
+            "check": "signature"
+          },
+          {
+            "ledger": "payroll",
+            "sequence": 3,
+            "check": "signature"
+          },
+          {
+            "ledger": "finance",
+            "sequence": 4,
+            "check": "approval"
+          }
+        ],
+        "notSupplied": [],
+        "handoffs": [
+          {
+            "from": "dana@example.com",
+            "to": "hr-agent",
+            "state": "closed"
+          },
+          {
+            "from": "hr-agent",
+            "to": "finance-agent",
+            "state": "closed"
+          },
+          {
+            "from": "finance-agent",
+            "to": "payroll-agent",
+            "state": "closed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "without-hr",
+      "what": "Finance's and payroll's ledgers without HR's. The handoff from HR travels with finance's acceptance, so every rule about it still runs. Whether HR's ledger still holds it was not checked, and the result says so.",
+      "ledgers": [
+        "workstream/finance.json",
+        "workstream/payroll.json"
+      ],
+      "keys": true,
+      "expect": {
+        "result": "inconclusive",
+        "ledgers": {
+          "finance": "verified",
+          "payroll": "verified"
+        },
+        "failures": [],
+        "unchecked": [
+          {
+            "ledger": "hr",
+            "check": "cited-entry"
+          }
+        ],
+        "notSupplied": [
+          "hr"
+        ],
+        "unreviewed": [
+          {
+            "ledger": "payroll",
+            "sequence": 1,
+            "tool": "updatePayrollRecord"
+          }
+        ]
+      }
+    }
+  ]
+}

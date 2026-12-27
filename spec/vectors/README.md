@@ -1,6 +1,6 @@
 # Shared test vectors
 
-Two files, each read by both reference implementations in their test suites. `v0.1/canonicalization.json` is normative: it pins what a hash is. `v0.1/critic-replies.json` is informative: it pins how the two reference LLM critics read a model's reply.
+Three files, each read by both reference implementations in their test suites. `v0.1/canonicalization.json` is normative: it pins what a hash is. `v0.1/critic-replies.json` is informative: it pins how the two reference LLM critics read a model's reply. `v0.2/reading.json` belongs to the v0.2 draft: it pins what a reader makes of a file before any check runs.
 
 ## Canonicalization
 
@@ -50,3 +50,23 @@ The rules the rows hold the critics to:
 6. A correction has no member named `__proto__`, at any depth. In JavaScript, ordinary assignment to that name sets an object's prototype, so code that copies the value may drop the member or act on it, and the correction applied would not be the one the model wrote. Other names (`constructor`, `toString`) are names like any other.
 
 Anything else is `FLAGGED`. Add a row when you find a reply the two could read differently, with the expected value taken from these rules.
+
+## Reading a file (v0.2 draft)
+
+`v0.2/reading.json` holds 70 files, each given as text or as the hex of its bytes, with what a reader makes of it (`SPEC-v0.2-draft.md` §12.1).
+
+- TypeScript: `src/__tests__/v2-conformance.test.ts`
+- Python: `python/tests/test_v2_conformance.py`
+
+A signature covers the canonical form of an entry, not the bytes of the file. Two verifiers agree about a file only if they first read the same value out of it, and the JSON readers of the two languages do not: handed these 70 files, `JSON.parse` over a file decoded the usual way disagrees with the rules on 10 and Python's `json.loads` on 12, and they disagree with each other on most of those. Both implementations read through one small function (`readJson`, `read_json`) that follows the rules, and this file is how a third implementation checks its own.
+
+Each case has a `name`, the file as `text` or `hex`, and:
+
+- `read`: whether a reader reads the file. A file that is not read is unreadable: there is no result for it.
+- `canonical`, for a file that is read: the RFC 8785 canonical JSON of the value read, or `null` when that value has no canonical form (§5). It says what was read without depending on any language's own types.
+
+`text` and `canonical` are a string, or a list of parts to join, where a part is a string or `{"repeat": "[", "times": 64}`.
+
+What the cases cover: bytes that are not UTF-8, in every way UTF-8 can be wrong; a byte order mark; UTF-16; `NaN` and `Infinity`; everything JSON's grammar leaves out (comments, trailing commas, single quotes, leading zeros, control characters in a string, digits that are not ASCII); nesting at 64, 65, 128, 129, a thousand and a hundred thousand levels; brackets inside strings; numbers spelled several ways, too precise for a double, and too large for one; an integer of five thousand digits; two members with one name; `__proto__` as a member name; surrogate pairs and halves of them.
+
+Add a case when you find a file two readers could read differently, with the expected value taken from §12.1, never from the implementation under test.

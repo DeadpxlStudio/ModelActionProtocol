@@ -1,0 +1,506 @@
+{
+  "description": "Reading vectors for the MAP v0.2 draft (SPEC-v0.2-draft.md \u00a712.1). Each case is a file, given as `text` or as the `hex` of its bytes, and says whether a reader reads it (`read`). For a file that is read, `canonical` is the RFC 8785 canonical JSON of the value read, or null when that value has no canonical form (\u00a75). A conforming reader agrees on every `read`, and a conforming implementation on every `canonical`.",
+  "spec": "0.2.0-draft",
+  "encoding": "`text` and `canonical` are a string, or a list of parts to join, where a part is a string or {\"repeat\": s, \"times\": n}. This file is ASCII: other characters are written as \\u escapes. An escape that is part of a case's own text is written with two backslashes.",
+  "cases": [
+    {
+      "name": "an object",
+      "text": "{\"b\":2,\"a\":1}",
+      "read": true,
+      "canonical": "{\"a\":1,\"b\":2}"
+    },
+    {
+      "name": "a value that is not an object is still JSON",
+      "text": "1",
+      "read": true,
+      "canonical": "1"
+    },
+    {
+      "name": "white space between tokens: space, tab, line feed, carriage return",
+      "text": " {\n\t\"a\" : [ 1 , 2 ] }\r\n",
+      "read": true,
+      "canonical": "{\"a\":[1,2]}"
+    },
+    {
+      "name": "a number spelled as a decimal or with an exponent is the number",
+      "text": "[1.0,1e2,10E-1,-0,-0.0,0.1e1,1E+2]",
+      "read": true,
+      "canonical": "[1,100,1,0,0,1,100]"
+    },
+    {
+      "name": "digits no double holds exactly are read as the nearest double",
+      "text": "[9007199254740993,-9007199254740993,0.1000000000000000055511151231257827]",
+      "read": true,
+      "canonical": "[9007199254740992,-9007199254740992,0.1]"
+    },
+    {
+      "name": "of two members with one name, the last is the member",
+      "text": "{\"a\":1,\"b\":2,\"a\":3}",
+      "read": true,
+      "canonical": "{\"a\":3,\"b\":2}"
+    },
+    {
+      "name": "of two members with one name, the last is the member, at any depth",
+      "text": "{\"x\":{\"kind\":\"HEAD\",\"kind\":\"ACTION\"}}",
+      "read": true,
+      "canonical": "{\"x\":{\"kind\":\"ACTION\"}}"
+    },
+    {
+      "name": "an escape is the character it names, in a member name too",
+      "text": "{\"k\\u0069nd\":\"\\u0041\\/\"}",
+      "read": true,
+      "canonical": "{\"kind\":\"A/\"}"
+    },
+    {
+      "name": "a surrogate pair written as two escapes is one character",
+      "text": "[\"\\ud83d\\ude00\"]",
+      "read": true,
+      "canonical": "[\"\ud83d\ude00\"]"
+    },
+    {
+      "name": "a member named __proto__ is a member like any other",
+      "text": "{\"constructor\":2,\"__proto__\":{\"a\":1}}",
+      "read": true,
+      "canonical": "{\"__proto__\":{\"a\":1},\"constructor\":2}"
+    },
+    {
+      "name": "brackets inside a string are not nesting",
+      "text": [
+        "[\"",
+        {
+          "repeat": "[{",
+          "times": 200
+        },
+        "\"]"
+      ],
+      "read": true,
+      "canonical": [
+        "[\"",
+        {
+          "repeat": "[{",
+          "times": 200
+        },
+        "\"]"
+      ]
+    },
+    {
+      "name": "a quote written as an escape does not end a string",
+      "text": [
+        "[\"\\\"",
+        {
+          "repeat": "[",
+          "times": 200
+        },
+        "\\\\\"]"
+      ],
+      "read": true,
+      "canonical": [
+        "[\"\\\"",
+        {
+          "repeat": "[",
+          "times": 200
+        },
+        "\\\\\"]"
+      ]
+    },
+    {
+      "name": "a line separator inside a string is allowed",
+      "text": "[\"\u2028\u2029\"]",
+      "read": true,
+      "canonical": "[\"\u2028\u2029\"]"
+    },
+    {
+      "name": "U+007F inside a string is allowed",
+      "text": "[\"\u007f\"]",
+      "read": true,
+      "canonical": "[\"\u007f\"]"
+    },
+    {
+      "name": "64 levels: read, and it has a canonical form",
+      "text": [
+        {
+          "repeat": "[",
+          "times": 64
+        },
+        {
+          "repeat": "]",
+          "times": 64
+        }
+      ],
+      "read": true,
+      "canonical": [
+        {
+          "repeat": "[",
+          "times": 64
+        },
+        {
+          "repeat": "]",
+          "times": 64
+        }
+      ]
+    },
+    {
+      "name": "65 levels: read, and it has no canonical form",
+      "text": [
+        {
+          "repeat": "[",
+          "times": 65
+        },
+        {
+          "repeat": "]",
+          "times": 65
+        }
+      ],
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "128 levels: read, and it has no canonical form",
+      "text": [
+        {
+          "repeat": "{\"a\":",
+          "times": 127
+        },
+        "{}",
+        {
+          "repeat": "}",
+          "times": 127
+        }
+      ],
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "a number too large for a double",
+      "text": "[1e400]",
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "a number too large for a double, negative",
+      "text": "[-1e400]",
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "an integer of five thousand digits",
+      "text": [
+        "[1",
+        {
+          "repeat": "0",
+          "times": 4999
+        },
+        "]"
+      ],
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "an integer of 310 digits",
+      "text": [
+        "[1",
+        {
+          "repeat": "0",
+          "times": 309
+        },
+        "]"
+      ],
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "an integer of 309 digits that a double holds",
+      "text": [
+        "[1",
+        {
+          "repeat": "0",
+          "times": 308
+        },
+        "]"
+      ],
+      "read": true,
+      "canonical": "[1e+308]"
+    },
+    {
+      "name": "half of a surrogate pair, written as an escape",
+      "text": "[\"\\ud800\"]",
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "the second half of a surrogate pair first",
+      "text": "[\"\\ude00\\ud83d\"]",
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "half of a surrogate pair in a member name",
+      "text": "{\"\\udc00\":1}",
+      "read": true,
+      "canonical": null
+    },
+    {
+      "name": "129 levels",
+      "text": [
+        {
+          "repeat": "[",
+          "times": 129
+        },
+        {
+          "repeat": "]",
+          "times": 129
+        }
+      ],
+      "read": false
+    },
+    {
+      "name": "129 levels of objects",
+      "text": [
+        {
+          "repeat": "{\"a\":",
+          "times": 128
+        },
+        "{}",
+        {
+          "repeat": "}",
+          "times": 128
+        }
+      ],
+      "read": false
+    },
+    {
+      "name": "a thousand levels",
+      "text": [
+        {
+          "repeat": "[",
+          "times": 1000
+        },
+        {
+          "repeat": "]",
+          "times": 1000
+        }
+      ],
+      "read": false
+    },
+    {
+      "name": "a hundred thousand levels",
+      "text": [
+        {
+          "repeat": "[",
+          "times": 100000
+        },
+        {
+          "repeat": "]",
+          "times": 100000
+        }
+      ],
+      "read": false
+    },
+    {
+      "name": "NaN",
+      "text": "[NaN]",
+      "read": false
+    },
+    {
+      "name": "Infinity",
+      "text": "[Infinity]",
+      "read": false
+    },
+    {
+      "name": "-Infinity",
+      "text": "[-Infinity]",
+      "read": false
+    },
+    {
+      "name": "a comma after the last element",
+      "text": "[1,]",
+      "read": false
+    },
+    {
+      "name": "a comma after the last member",
+      "text": "{\"a\":1,}",
+      "read": false
+    },
+    {
+      "name": "single quotes",
+      "text": "{'a':1}",
+      "read": false
+    },
+    {
+      "name": "a member name with no quotes",
+      "text": "{a:1}",
+      "read": false
+    },
+    {
+      "name": "a comment before",
+      "text": "/* c */{}",
+      "read": false
+    },
+    {
+      "name": "a comment after",
+      "text": "{} // c",
+      "read": false
+    },
+    {
+      "name": "a leading zero",
+      "text": "[01]",
+      "read": false
+    },
+    {
+      "name": "a leading plus",
+      "text": "[+1]",
+      "read": false
+    },
+    {
+      "name": "no digit before the point",
+      "text": "[.5]",
+      "read": false
+    },
+    {
+      "name": "no digit after the point",
+      "text": "[1.]",
+      "read": false
+    },
+    {
+      "name": "hexadecimal",
+      "text": "[0x10]",
+      "read": false
+    },
+    {
+      "name": "digits that are not ASCII",
+      "text": "[\u0661\u0662]",
+      "read": false
+    },
+    {
+      "name": "a control character inside a string",
+      "text": "[\"a\u0001b\"]",
+      "read": false
+    },
+    {
+      "name": "a tab inside a string",
+      "text": "[\"a\tb\"]",
+      "read": false
+    },
+    {
+      "name": "a line feed inside a string",
+      "text": "[\"a\nb\"]",
+      "read": false
+    },
+    {
+      "name": "an escape JSON does not have",
+      "text": "[\"\\x41\"]",
+      "read": false
+    },
+    {
+      "name": "a \\u escape that is not four hex digits",
+      "text": "[\"\\u00zz\"]",
+      "read": false
+    },
+    {
+      "name": "a no-break space between tokens",
+      "text": "[1,\u00a02]",
+      "read": false
+    },
+    {
+      "name": "a form feed between tokens",
+      "text": "[1,\f2]",
+      "read": false
+    },
+    {
+      "name": "a line separator between tokens",
+      "text": "[1,\u20282]",
+      "read": false
+    },
+    {
+      "name": "cut short",
+      "text": "{\"a\":",
+      "read": false
+    },
+    {
+      "name": "a string that never ends",
+      "text": "[\"abc",
+      "read": false
+    },
+    {
+      "name": "nothing",
+      "text": "",
+      "read": false
+    },
+    {
+      "name": "white space only",
+      "text": " \n",
+      "read": false
+    },
+    {
+      "name": "two values",
+      "text": "{} {}",
+      "read": false
+    },
+    {
+      "name": "a byte order mark, as text",
+      "text": "\ufeff{}",
+      "read": false
+    },
+    {
+      "name": "True, as another language writes it",
+      "text": "[True]",
+      "read": false
+    },
+    {
+      "name": "undefined",
+      "text": "[undefined]",
+      "read": false
+    },
+    {
+      "name": "bytes: UTF-8 beyond ASCII",
+      "hex": "5b22c3a9f09f9880225d",
+      "read": true,
+      "canonical": "[\"\u00e9\ud83d\ude00\"]"
+    },
+    {
+      "name": "bytes: a byte that is not UTF-8",
+      "hex": "7b2261223a22ff227d",
+      "read": false
+    },
+    {
+      "name": "bytes: a byte that is not UTF-8, in a member a verifier ignores",
+      "hex": "7b226e6f7465223a2280222c227265636f726473223a5b5d7d",
+      "read": false
+    },
+    {
+      "name": "bytes: an overlong encoding",
+      "hex": "5b22c0af225d",
+      "read": false
+    },
+    {
+      "name": "bytes: a surrogate encoded on its own",
+      "hex": "5b22eda080225d",
+      "read": false
+    },
+    {
+      "name": "bytes: a sequence cut short",
+      "hex": "5b22e282225d",
+      "read": false
+    },
+    {
+      "name": "bytes: past U+10FFFF",
+      "hex": "5b22f4908080225d",
+      "read": false
+    },
+    {
+      "name": "bytes: a byte order mark",
+      "hex": "efbbbf7b7d",
+      "read": false
+    },
+    {
+      "name": "bytes: UTF-16 with a byte order mark",
+      "hex": "fffe7b007d00",
+      "read": false
+    },
+    {
+      "name": "bytes: UTF-16 with none",
+      "hex": "7b007d00",
+      "read": false
+    }
+  ]
+}

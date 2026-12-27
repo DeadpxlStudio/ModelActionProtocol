@@ -1,0 +1,220 @@
+{
+  "protocol": "map",
+  "version": "0.2.0",
+  "ledger": "payroll",
+  "records": [
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll",
+        "sequence": 0,
+        "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "timestamp": "2027-01-11T09:10:00.000Z",
+        "kind": "ACCEPT",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent",
+          "payroll-agent"
+        ],
+        "body": {
+          "accepts": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+          "as": "task"
+        },
+        "intent": {
+          "taskRef": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+        },
+        "refs": [
+          {
+            "ledger": "finance",
+            "entryHash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+            "head": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+          }
+        ]
+      },
+      "hash": "d2fa0be5897f208e0836ba914939a2bf7b1d4f6b389056310e343d1053448f98",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..d6FvBKxNCBVnnjI7EXfDickIoaH6vwg6XjhR_A3AOzeVoVEpH7wfQ-LZlWPxlhC3QNuahH7XsPMUj8x5jpTOBQ",
+      "content": {
+        "cited": [
+          {
+            "entry": {
+              "v": "0.2",
+              "ledger": "finance",
+              "sequence": 5,
+              "parentHash": "fbe3f79f7197161ba46c99ad988d1b48ebee49ca55994e56d5faf50c03f46ab2",
+              "timestamp": "2027-01-11T09:09:00.000Z",
+              "kind": "HANDOFF",
+              "actor": {
+                "id": "finance-agent",
+                "type": "agent",
+                "kid": "GqOEv3uP9QH8baMXxMMo3YJeCSsynh8Is6YnktBH4uw"
+              },
+              "lineage": [
+                "dana@example.com",
+                "hr-agent",
+                "finance-agent"
+              ],
+              "body": {
+                "to": {
+                  "id": "payroll-agent"
+                },
+                "task": "17da091a09170a81dcd1499566047658ab8c33ff1b1a125eed4228921e7ead9a",
+                "scope": [
+                  "updatePayrollRecord"
+                ]
+              },
+              "intent": {
+                "taskRef": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+              },
+              "refs": [
+                {
+                  "ledger": "hr",
+                  "entryHash": "2a4ff276d5d6d82b4b99fe8e8b56108bf2c1b7048a371cfcb244d338f73b68de"
+                }
+              ]
+            },
+            "hash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+            "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiR3FPRXYzdVA5UUg4YmFNWHhNTW8zWUplQ1NzeW5oOElzNllua3RCSDR1dyJ9..KgDOVxTzwBN98vVZAzXg6NVgtJ1yt7CVhidTxN0TFKgAVR__L9L6DDacn-LKJ63Czyp1Beh9Ry82pT-h1ZK8AQ"
+          }
+        ]
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll",
+        "sequence": 1,
+        "parentHash": "d2fa0be5897f208e0836ba914939a2bf7b1d4f6b389056310e343d1053448f98",
+        "timestamp": "2027-01-11T09:11:00.000Z",
+        "kind": "ACTION",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent",
+          "payroll-agent"
+        ],
+        "body": {
+          "tool": "updatePayrollRecord",
+          "input": "89cd0d5fb8012c7a3c2af335ffe29fb22349690ea5df1093e2aee7439bd0dab9",
+          "outcome": "executed",
+          "stateBefore": "a7505b269c91730b6c9aa2c12d2f2bcd2e37a0e0b3f18714a3f1b17e87bcc481",
+          "stateAfter": "d57bd6c719fdd543d9822860ab84506922ff1a45779595ce6332bf1e5a3dce25",
+          "output": "4062edaf750fb8074e7e83e0c9028c94e32468a8b6f1614774328ef045150f93",
+          "reversal": {
+            "strategy": "RESTORE",
+            "captured": "a7505b269c91730b6c9aa2c12d2f2bcd2e37a0e0b3f18714a3f1b17e87bcc481"
+          },
+          "critic": {
+            "verdict": "PASS",
+            "reason": "one record, as asked"
+          }
+        },
+        "intent": {
+          "taskRef": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+        },
+        "refs": [
+          {
+            "ledger": "finance",
+            "entryHash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+          }
+        ]
+      },
+      "hash": "fb9181c8ae352c52f6e9eb4d34ed1f1f933e35df911ccaffcaa7e8fcd85f4017",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..RARR_M62corI2tl-ouDck1_RQy7BJa1AF36Tn7zBgQDGw9rR73MFTV8Ufmohr_bXZELK-Ng147x4BKy6__1UDQ",
+      "content": {
+        "values": {
+          "89cd0d5fb8012c7a3c2af335ffe29fb22349690ea5df1093e2aee7439bd0dab9": {
+            "employee": "E-2291",
+            "costCentre": "CC-SUPPORT"
+          },
+          "a7505b269c91730b6c9aa2c12d2f2bcd2e37a0e0b3f18714a3f1b17e87bcc481": {
+            "costCentre": "CC-SALES"
+          },
+          "d57bd6c719fdd543d9822860ab84506922ff1a45779595ce6332bf1e5a3dce25": {
+            "costCentre": "CC-SUPPORT"
+          },
+          "4062edaf750fb8074e7e83e0c9028c94e32468a8b6f1614774328ef045150f93": {
+            "ok": true
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll",
+        "sequence": 2,
+        "parentHash": "fb9181c8ae352c52f6e9eb4d34ed1f1f933e35df911ccaffcaa7e8fcd85f4017",
+        "timestamp": "2027-01-11T09:12:00.000Z",
+        "kind": "RETURN",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "dana@example.com",
+          "hr-agent",
+          "finance-agent",
+          "payroll-agent"
+        ],
+        "body": {
+          "handoff": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2",
+          "status": "completed",
+          "result": "0c7ea57d2d88aca6d0378ec45260ad0abe418fc323bbca1c3f6e52852f1efdba"
+        },
+        "intent": {
+          "taskRef": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+        },
+        "refs": [
+          {
+            "ledger": "finance",
+            "entryHash": "3e220a6418fe46bdee8f3e2392bf48a007b154bc936ef67b7e277212af7d87a2"
+          }
+        ]
+      },
+      "hash": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..exrSNOERLjq3WO4clFj2jNNuSwUzwdfzToPBVzWXcmX_DJfQ1UfGD-0w78cDM5XBeiodYzPbP48EdKuSZ1gDCQ",
+      "content": {
+        "values": {
+          "0c7ea57d2d88aca6d0378ec45260ad0abe418fc323bbca1c3f6e52852f1efdba": {
+            "employee": "E-2291"
+          }
+        }
+      }
+    },
+    {
+      "entry": {
+        "v": "0.2",
+        "ledger": "payroll",
+        "sequence": 3,
+        "parentHash": "0c254813fed15ccd618bafa74651614fef2f73bb07d2d4c25360971c2a418431",
+        "timestamp": "2027-01-11T09:13:00.000Z",
+        "kind": "HEAD",
+        "actor": {
+          "id": "payroll-agent",
+          "type": "agent",
+          "kid": "jo-5e3qOofumRKeRsyHj73bm9tPbpRmdFuNz9sCsQtE"
+        },
+        "lineage": [
+          "payroll-agent"
+        ],
+        "body": {
+          "final": true
+        }
+      },
+      "hash": "e6b4f232cc5c9bbb730e5a5f910dddecafec7d8540bc38c2f24b44720abb5888",
+      "sig": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiam8tNWUzcU9vZnVtUktlUnN5SGo3M2JtOXRQYnBSbWRGdU56OXNDc1F0RSJ9..7WXZUu6oJDXmA2kRmd7CFHytJZXdjn21wLEvofpLXd7z7tdGGb1_vq1XxODxRdB05J5WPt8a8JKMekFfkLNlDg"
+    }
+  ]
+}
