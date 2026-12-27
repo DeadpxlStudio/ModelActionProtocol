@@ -1,27 +1,32 @@
 # `@model-action-protocol/cli`
 
-CLI for the Model Action Protocol. Verify ledgers and (soon) wrap MCP servers from the command line.
+CLI for the Model Action Protocol. Verifies ledgers from the command line.
 
 ## Install
 
+The CLI is not on npm yet. Build it from a clone of the repository:
+
 ```bash
-npm install -g @model-action-protocol/cli
-# or run without installing:
-npx -p @model-action-protocol/cli map verify ./agent.ledger.json
+git clone https://github.com/DeadpxlStudio/ModelActionProtocol.git && cd ModelActionProtocol
+npm install && npm run build && npm run build:cli
 ```
 
 ## Usage
 
+From the repository root, `node packages/cli/bin/map.js` is the `map` command:
+
 ```bash
 # Verify a ledger file
-map verify ./agent.ledger.json
+node packages/cli/bin/map.js verify ./agent.ledger.json
 
 # Verify from stdin
-cat ./agent.ledger.json | map verify -
+cat ./agent.ledger.json | node packages/cli/bin/map.js verify -
 
 # Machine-readable output
-map verify ./agent.ledger.json --json
+node packages/cli/bin/map.js verify ./agent.ledger.json --json
 ```
+
+`verify` checks the hash chain (spec §7): sequence, genesis hash, linkage and every entry hash. It does not compare `snapshots` with the state hashes, so read the snapshots in an export as the writer's copy of the state, not as something the chain vouches for byte by byte.
 
 Exit codes: `0` valid, `1` tampered, `2` argument or parse error.
 
@@ -46,5 +51,4 @@ writeFileSync("./agent.ledger.json", JSON.stringify(ledger, null, 2));
 ## Roadmap
 
 - `map verify` ✅
-- `map mcp wrap <server>` — wrap an MCP server so every tool call is attested
-- `map ledger tail` — live tail a ledger file
+- Verifying several agents' ledgers together, with the handoffs between them (MAP v0.2; see the repository's `ROADMAP.md`)

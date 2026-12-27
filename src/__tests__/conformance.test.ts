@@ -292,6 +292,79 @@ describe("unicode normalization sensitivity", () => {
   });
 });
 
+// ─── Canonicalization vectors (spec §5) ─────────────────────────────────────
+// spec/vectors/v0.1/canonicalization.json holds RFC 8785's own samples plus
+// the number ranges where Python's repr() and ECMAScript lay digits out
+// differently (below 1e-4, and from 2^53 up to 1e21). The Python conformance
+// test reads the same file. The frozen fixtures alone do not reach those
+// ranges: every float in them sits between 0.5 and 99.5.
+
+interface CanonicalizationVectors {
+  numbers: Array<{ ieee: string; canonical: string; source: string }>;
+  documents: Array<{ name: string; json: string; canonical: string; stateHash: string }>;
+  entries: {
+    snapshots: { before: unknown; after: unknown };
+    chain: Array<{
+      sequence: number;
+      action: unknown;
+      stateBefore: string;
+      stateAfter: string;
+      parentHash: string;
+      critic: unknown;
+      hash: string;
+    }>;
+  };
+  outsideDomain: Array<{
+    name: string;
+    json: string;
+    typescript: { canonical: string } | { error: string };
+  }>;
+}
+
+const VECTORS: CanonicalizationVectors = JSON.parse(
+  readFileSync(
+    join(__dirname, "..", "..", "spec", "vectors", "v0.1", "canonicalization.json"),
+    "utf8"
+  )
+);
+
+describe("canonicalization vectors (spec §5)", () => {
+  it.each(VECTORS.numbers)("number $ieee serializes as $canonical", ({ ieee, canonical }) => {
+    const value = Buffer.from(ieee, "hex").readDoubleBE(0);
+    expect(serializeState(value)).toBe(canonical);
+  });
+
+  it.each(VECTORS.documents)(
+    "document $name: canonical form and state hash",
+    ({ json, canonical, stateHash }) => {
+      const value = JSON.parse(json);
+      expect(serializeState(value)).toBe(canonical);
+      expect(sha256(serializeState(value))).toBe(stateHash);
+    }
+  );
+
+  it("entry chain: every state hash and entry hash", () => {
+    const { snapshots, chain } = VECTORS.entries;
+    expect(chain[0].stateBefore).toBe(sha256(serializeState(snapshots.before)));
+    expect(chain[0].stateAfter).toBe(sha256(serializeState(snapshots.after)));
+    for (const e of chain) {
+      expect(
+        computeEntryHash(e.sequence, e.action, e.stateBefore, e.stateAfter, e.parentHash, e.critic)
+      ).toBe(e.hash);
+    }
+    expect(verifyChain(chain)).toEqual({ valid: true });
+  });
+
+  // Input RFC 8785 §3.1 excludes. Pins what this implementation does with it.
+  it.each(VECTORS.outsideDomain)("outside the RFC 8785 domain: $name", ({ json, typescript }) => {
+    if ("error" in typescript) {
+      expect(() => serializeState(JSON.parse(json))).toThrow();
+    } else {
+      expect(serializeState(JSON.parse(json))).toBe(typescript.canonical);
+    }
+  });
+});
+
 // ─── Fixture discovery ──────────────────────────────────────────────────────
 
 describe("fixture directory", () => {

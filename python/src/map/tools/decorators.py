@@ -66,6 +66,12 @@ def compensate(
 
     Used when the underlying system can't restore prior state but can issue
     a counter-action (e.g., duplicate invoice → credit memo).
+
+    **v0.1 records this; it does not run it.** ``Map`` has no tool registry,
+    so nothing dispatches ``compensating_tool`` on rollback. ``Map.rollback_to``
+    across an entry from this tool raises ``ReversalFailed`` and leaves the
+    ledger untouched. For a compensating call that runs on rollback, use
+    ``@reversible(reverser=...)`` and make the call in the reverser.
     """
 
     def _decorator(fn: F) -> F:
@@ -102,11 +108,14 @@ def restore(
 ) -> Callable[[F], F]:
     """Mark a function as reversible via RESTORE — capture before-state, reverse via reverser.
 
-    The runtime is expected to call ``capture(*args, **kwargs)`` BEFORE the
-    function runs and stash the result on the resulting ``Action``'s
-    ``capturedState``. On rollback, ``reverser(action, output)`` is invoked;
-    the reverser is responsible for using ``action.capturedState`` to put
-    the world back.
+    On rollback, ``reverser(action, output)`` is invoked; the reverser is
+    responsible for using ``action.capturedState`` to put the world back.
+
+    **v0.1 does not call ``capture`` for you.** It is attached to the wrapped
+    function as ``.capture``. Call it before the function runs and pass the
+    result as ``capturedState`` (with ``reversalStrategy="RESTORE"``) on the
+    ``Action`` you record; otherwise the reverser receives
+    ``action.capturedState`` as ``None``.
     """
 
     def _decorator(fn: F) -> F:
@@ -131,10 +140,16 @@ def escalate(
 ) -> Callable[[F], F]:
     """Mark a function as ESCALATE — execution requires human approval.
 
-    The runtime is expected to halt before invoking ``fn`` and route to
-    ``approver`` (role / email / group). Reversers for ESCALATE are not
-    registered; if the action ran, it ran with approval, and rollback
-    becomes a manual reversal coordinated outside MAP.
+    **v0.1 does not gate the call.** The wrapped function runs when it is
+    called: this decorator records the strategy and the ``approver`` (role /
+    email / group) for your own runtime to act on, and it is your runtime
+    that must stop and ask before calling ``fn``. (The TypeScript executor
+    does halt ESCALATE tools before they run.)
+
+    No reverser is registered: if the action ran, it ran with approval, and
+    undoing it is a manual reversal coordinated outside MAP.
+    ``Map.rollback_to`` across an entry from this tool raises
+    ``ReversalFailed`` and leaves the ledger untouched.
     """
 
     def _decorator(fn: F) -> F:

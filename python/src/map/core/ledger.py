@@ -9,6 +9,7 @@ shape will be reused.
 
 from __future__ import annotations
 
+import copy
 import logging
 import uuid
 from collections.abc import Callable
@@ -82,6 +83,13 @@ class Ledger:
     ) -> LedgerEntry:
         sequence = len(self._entries)
         parent_hash = self._entries[-1].hash if sequence > 0 else GENESIS_HASH
+
+        # The entry holds copies, taken now. An entry is hashed once, here.
+        # If it kept the caller's objects, whatever the caller did to them
+        # afterwards (a reverser that marks the record its tool returned,
+        # say) would change an entry whose hash is already fixed.
+        action = action.model_copy(deep=True)
+        critic = critic.model_copy(deep=True)
 
         before_clone, before_hash = capture_snapshot(state_before_value)
         after_clone, after_hash = capture_snapshot(state_after_value)
@@ -183,7 +191,12 @@ class Ledger:
             }
         )
 
-        return {"state": target.snapshots.before, "entriesReverted": reverted}
+        # A copy: whoever adopts the returned state as their live state and
+        # goes on changing it must not change this ledger's snapshot.
+        return {
+            "state": copy.deepcopy(target.snapshots.before),
+            "entriesReverted": reverted,
+        }
 
     def get_entries(self) -> list[LedgerEntry]:
         return list(self._entries)

@@ -1,0 +1,538 @@
+{
+  "description": "Canonicalization vectors for MAP spec v0.1 (SPEC.md \u00a75). `numbers`, `documents` and `entries` are normative: a conforming implementation reproduces every `canonical`, `stateHash` and `hash` value. `outsideDomain` is informative: it records what each reference implementation does with input RFC 8785 \u00a73.1 excludes.",
+  "spec": "0.1.0",
+  "generated": {
+    "by": "V8 11.3.244.8-node.33 (Node 20.20.0), canonicalize 3.0.0",
+    "note": "Rows marked RFC 8785 are copied from the RFC and were checked against V8 when this file was written. Rows marked V8 are V8's output, which RFC 8785 \u00a73.2.2.3 names as a reference for number serialization."
+  },
+  "encoding": {
+    "numbers": "`ieee` is the big-endian IEEE 754 binary64 bit pattern in hex. `canonical` is its JCS serialization.",
+    "documents": "`json` is a JSON text. Parse it, canonicalize the value, compare with `canonical`; SHA-256 of the canonical UTF-8 bytes is `stateHash` (SPEC.md \u00a76.1).",
+    "entries": "`chain` is a list of entries in SPEC.md \u00a76.2 shape. `snapshots` holds the two states whose hashes entry 0 carries."
+  },
+  "numbers": [
+    {
+      "ieee": "0000000000000000",
+      "canonical": "0",
+      "source": "RFC 8785 Appendix B",
+      "note": "Zero"
+    },
+    {
+      "ieee": "8000000000000000",
+      "canonical": "0",
+      "source": "RFC 8785 Appendix B",
+      "note": "Minus zero"
+    },
+    {
+      "ieee": "0000000000000001",
+      "canonical": "5e-324",
+      "source": "RFC 8785 Appendix B",
+      "note": "Min pos number"
+    },
+    {
+      "ieee": "8000000000000001",
+      "canonical": "-5e-324",
+      "source": "RFC 8785 Appendix B",
+      "note": "Min neg number"
+    },
+    {
+      "ieee": "7fefffffffffffff",
+      "canonical": "1.7976931348623157e+308",
+      "source": "RFC 8785 Appendix B",
+      "note": "Max pos number"
+    },
+    {
+      "ieee": "ffefffffffffffff",
+      "canonical": "-1.7976931348623157e+308",
+      "source": "RFC 8785 Appendix B",
+      "note": "Max neg number"
+    },
+    {
+      "ieee": "4340000000000000",
+      "canonical": "9007199254740992",
+      "source": "RFC 8785 Appendix B",
+      "note": "Max pos int"
+    },
+    {
+      "ieee": "c340000000000000",
+      "canonical": "-9007199254740992",
+      "source": "RFC 8785 Appendix B",
+      "note": "Max neg int"
+    },
+    {
+      "ieee": "4430000000000000",
+      "canonical": "295147905179352830000",
+      "source": "RFC 8785 Appendix B",
+      "note": "~2**68"
+    },
+    {
+      "ieee": "44b52d02c7e14af5",
+      "canonical": "9.999999999999997e+22",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "44b52d02c7e14af6",
+      "canonical": "1e+23",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "44b52d02c7e14af7",
+      "canonical": "1.0000000000000001e+23",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "444b1ae4d6e2ef4e",
+      "canonical": "999999999999999700000",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "444b1ae4d6e2ef4f",
+      "canonical": "999999999999999900000",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "444b1ae4d6e2ef50",
+      "canonical": "1e+21",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "3eb0c6f7a0b5ed8c",
+      "canonical": "9.999999999999997e-7",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "3eb0c6f7a0b5ed8d",
+      "canonical": "0.000001",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "41b3de4355555553",
+      "canonical": "333333333.3333332",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "41b3de4355555554",
+      "canonical": "333333333.33333325",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "41b3de4355555555",
+      "canonical": "333333333.3333333",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "41b3de4355555556",
+      "canonical": "333333333.3333334",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "41b3de4355555557",
+      "canonical": "333333333.33333343",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "becbf647612f3696",
+      "canonical": "-0.0000033333333333333333",
+      "source": "RFC 8785 Appendix B"
+    },
+    {
+      "ieee": "43143ff3c1cb0959",
+      "canonical": "1424953923781206.2",
+      "source": "RFC 8785 Appendix B",
+      "note": "Round to even"
+    },
+    {
+      "ieee": "3e7ad7f29abcaf48",
+      "canonical": "1e-7",
+      "source": "V8",
+      "note": "first value below the 1e-6 threshold: exponent form, no zero padding"
+    },
+    {
+      "ieee": "3e8421f5f40d8376",
+      "canonical": "1.5e-7",
+      "source": "V8"
+    },
+    {
+      "ieee": "3e95798ee2308c3a",
+      "canonical": "3.2e-7",
+      "source": "V8"
+    },
+    {
+      "ieee": "3ea0c6f7a0b5ed8d",
+      "canonical": "5e-7",
+      "source": "V8"
+    },
+    {
+      "ieee": "3eb92a737110e454",
+      "canonical": "0.0000015",
+      "source": "V8",
+      "note": "just above 1e-6: plain decimal"
+    },
+    {
+      "ieee": "3edc1a11f9fd8780",
+      "canonical": "0.0000067",
+      "source": "V8"
+    },
+    {
+      "ieee": "3ee4f8b588e368f1",
+      "canonical": "0.00001",
+      "source": "V8",
+      "note": "Python repr() writes 1e-05"
+    },
+    {
+      "ieee": "3eea36e2eb1c432d",
+      "canonical": "0.0000125",
+      "source": "V8"
+    },
+    {
+      "ieee": "3eef75104d551d69",
+      "canonical": "0.000015",
+      "source": "V8",
+      "note": "a critic cost of $0.000015"
+    },
+    {
+      "ieee": "3f1a36371ea531a8",
+      "canonical": "0.00009999",
+      "source": "V8"
+    },
+    {
+      "ieee": "3f1a36e2eb1c432d",
+      "canonical": "0.0001",
+      "source": "V8",
+      "note": "Python repr() switches to exponent form below this"
+    },
+    {
+      "ieee": "3f50624dd2f1a9fc",
+      "canonical": "0.001",
+      "source": "V8"
+    },
+    {
+      "ieee": "3fb999999999999a",
+      "canonical": "0.1",
+      "source": "V8"
+    },
+    {
+      "ieee": "3fd3333333333334",
+      "canonical": "0.30000000000000004",
+      "source": "V8",
+      "note": "0.1 + 0.2"
+    },
+    {
+      "ieee": "3fe0000000000000",
+      "canonical": "0.5",
+      "source": "V8"
+    },
+    {
+      "ieee": "3ff0000000000000",
+      "canonical": "1",
+      "source": "V8",
+      "note": "integer-valued double: no decimal point"
+    },
+    {
+      "ieee": "bff0000000000000",
+      "canonical": "-1",
+      "source": "V8"
+    },
+    {
+      "ieee": "3ff8000000000000",
+      "canonical": "1.5",
+      "source": "V8"
+    },
+    {
+      "ieee": "bff8000000000000",
+      "canonical": "-1.5",
+      "source": "V8"
+    },
+    {
+      "ieee": "4011666666666666",
+      "canonical": "4.35",
+      "source": "V8"
+    },
+    {
+      "ieee": "4059200000000000",
+      "canonical": "100.5",
+      "source": "V8"
+    },
+    {
+      "ieee": "433fffffffffffff",
+      "canonical": "9007199254740991",
+      "source": "V8",
+      "note": "2^53 - 1, the largest safe integer"
+    },
+    {
+      "ieee": "c33fffffffffffff",
+      "canonical": "-9007199254740991",
+      "source": "V8"
+    },
+    {
+      "ieee": "4340000000000001",
+      "canonical": "9007199254740994",
+      "source": "V8",
+      "note": "2^53 + 2"
+    },
+    {
+      "ieee": "430c6bf526340000",
+      "canonical": "1000000000000000",
+      "source": "V8"
+    },
+    {
+      "ieee": "4341c37937e08000",
+      "canonical": "10000000000000000",
+      "source": "V8",
+      "note": "Python repr() writes 1e+16"
+    },
+    {
+      "ieee": "4376345785d8a000",
+      "canonical": "100000000000000000",
+      "source": "V8"
+    },
+    {
+      "ieee": "43e56a95319d63e1",
+      "canonical": "12345678901234567000",
+      "source": "V8",
+      "note": "exact value 12345678901234567168: shortest digits, zero padded"
+    },
+    {
+      "ieee": "441ac53a7e04bcda",
+      "canonical": "123456789012345680000",
+      "source": "V8"
+    },
+    {
+      "ieee": "4415af1d78b58c40",
+      "canonical": "100000000000000000000",
+      "source": "V8",
+      "note": "largest power of ten in plain digits"
+    },
+    {
+      "ieee": "4480f0cf064dd592",
+      "canonical": "1e+22",
+      "source": "V8"
+    },
+    {
+      "ieee": "7e41eb2d66005835",
+      "canonical": "1.5e+300",
+      "source": "V8"
+    },
+    {
+      "ieee": "0010000000000000",
+      "canonical": "2.2250738585072014e-308",
+      "source": "V8",
+      "note": "smallest normal double"
+    }
+  ],
+  "documents": [
+    {
+      "name": "rfc8785-primitives",
+      "json": "{\"numbers\":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001],\"string\":\"\\u20ac$\\u000F\\u000aA'\\u0042\\u0022\\u005c\\\\\\\"\\/\",\"literals\":[null,true,false]}",
+      "canonical": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"\u20ac$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
+      "stateHash": "2d5e01a318d0f0879ab568c4be289c8b1f64ef8921a53c6277d5e069978baacb",
+      "source": "RFC 8785 \u00a73.2.2 and \u00a73.2.3"
+    },
+    {
+      "name": "rfc8785-sorting",
+      "json": "{\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u0080\":\"Control\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}",
+      "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\u0080\":\"Control\",\"\u00f6\":\"Latin Small Letter O With Diaeresis\",\"\u20ac\":\"Euro Sign\",\"\ud83d\ude00\":\"Emoji: Grinning Face\",\"\ufb33\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "stateHash": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c",
+      "source": "RFC 8785 \u00a73.2.3",
+      "note": "Keys sort by UTF-16 code unit: the emoji (D83D DE00) comes before U+FB33. A code-point sort puts it after."
+    },
+    {
+      "name": "map-spec-5.2",
+      "json": "{ \"tool\": \"issueRefund\", \"input\": { \"amount\": 100, \"reason\": \"duplicate\" }, \"output\": { \"ok\": true } }",
+      "canonical": "{\"input\":{\"amount\":100,\"reason\":\"duplicate\"},\"output\":{\"ok\":true},\"tool\":\"issueRefund\"}",
+      "stateHash": "284c81c7517b5de62ea90d16c3af8fd817617f93579ee90061fb1868aea59167",
+      "source": "SPEC.md \u00a75.2"
+    },
+    {
+      "name": "critic-with-small-cost",
+      "json": "{\"verdict\":\"PASS\",\"reason\":\"ok\",\"cost\":{\"inputTokens\":15,\"outputTokens\":4,\"model\":\"critic-small\",\"latencyMs\":212,\"costUsd\":0.000015}}",
+      "canonical": "{\"cost\":{\"costUsd\":0.000015,\"inputTokens\":15,\"latencyMs\":212,\"model\":\"critic-small\",\"outputTokens\":4},\"reason\":\"ok\",\"verdict\":\"PASS\"}",
+      "stateHash": "7819177c69377eff81873850100cbfde2adff8e5c39d2360cf82e9dad2de14cc",
+      "source": "V8",
+      "note": "A CriticResult whose cost is below $0.0001."
+    },
+    {
+      "name": "number-literal-forms",
+      "json": "[1.0,1E2,1e-7,0.00001,-0,-0.0,0.0,1e21,1e+21,10000000000000000,1e16,9007199254740992,0.1e1,100.50,1.5e-7,2.5E-5,12345678901234567000,1000000000000000000000]",
+      "canonical": "[1,100,1e-7,0.00001,0,0,0,1e+21,1e+21,10000000000000000,10000000000000000,9007199254740992,1,100.5,1.5e-7,0.000025,12345678901234567000,1e+21]",
+      "stateHash": "691e7220c2cdaffec1abb02971c0dd9f5103ae1f8da1067add3f8def36eddb6a",
+      "source": "V8",
+      "note": "Different spellings of the same doubles. Integer literals at or above 2^53 are doubles too."
+    },
+    {
+      "name": "state-with-small-and-large-numbers",
+      "json": "{\"accounts\":{\"acme\":{\"balance\":1e16,\"feeRate\":0.0000125,\"score\":3.2e-7}},\"fx\":{\"JPYUSD\":0.0000067},\"supply\":295147905179352830000}",
+      "canonical": "{\"accounts\":{\"acme\":{\"balance\":10000000000000000,\"feeRate\":0.0000125,\"score\":3.2e-7}},\"fx\":{\"JPYUSD\":0.0000067},\"supply\":295147905179352830000}",
+      "stateHash": "e089e262e38e9f041f2d0b6e1459a6ce1490a67fe26feaa6e35b22299770919b",
+      "source": "V8"
+    },
+    {
+      "name": "nesting-and-empties",
+      "json": "{\"b\":[],\"a\":{},\"c\":[{\"z\":1,\"y\":[true,false,null]}],\"\":0}",
+      "canonical": "{\"\":0,\"a\":{},\"b\":[],\"c\":[{\"y\":[true,false,null],\"z\":1}]}",
+      "stateHash": "326bbb3a9865afdf61f867be265d6a30299fa6fb7ed851f308cec835384cbf6c",
+      "source": "V8"
+    },
+    {
+      "name": "string-escapes",
+      "json": "{\"s\":\"\\u0000\\u0001\\b\\t\\n\\u000b\\f\\r\\u001f \\\"\\\\\\/\\u007f\\u2028\\u2029\\u00e9\\ud83d\\ude00\"}",
+      "canonical": "{\"s\":\"\\u0000\\u0001\\b\\t\\n\\u000b\\f\\r\\u001f \\\"\\\\/\u007f\u2028\u2029\u00e9\ud83d\ude00\"}",
+      "stateHash": "396ace0e6d8614a261a5b964d713c47e421b7ce0e94fe99e0a3cc545f4d5bdcf",
+      "source": "V8",
+      "note": "Only U+0000..U+001F, the quote and the backslash are escaped. U+007F, U+2028 and U+2029 are written as they are."
+    },
+    {
+      "name": "integer-like-keys",
+      "json": "{\"10\":1,\"9\":2,\"1\":3,\"a\":4,\"A\":5,\"_\":6,\"-1\":7,\"01\":8}",
+      "canonical": "{\"-1\":7,\"01\":8,\"1\":3,\"10\":1,\"9\":2,\"A\":5,\"_\":6,\"a\":4}",
+      "stateHash": "44e97f1d714730252efb3cd1634c65050264c533f93c2e70a5be239da265d3d6",
+      "source": "V8",
+      "note": "Keys are strings: \"10\" sorts before \"9\"."
+    },
+    {
+      "name": "astral-vs-bmp-keys",
+      "json": "{\"\\ue000\":1,\"\\ud83d\\ude00\":2,\"\\uffff\":3,\"z\":4,\"\\ud7ff\":5}",
+      "canonical": "{\"z\":4,\"\ud7ff\":5,\"\ud83d\ude00\":2,\"\ue000\":1,\"\uffff\":3}",
+      "stateHash": "b10574de6811d8a931a46a16436221e73a035d1154d78deae52e48016185a498",
+      "source": "V8",
+      "note": "UTF-16 order: U+D7FF, the surrogate pair, U+E000, U+FFFF."
+    },
+    {
+      "name": "unicode-normalization-preserved",
+      "json": "{\"nfc\":\"caf\\u00e9\",\"nfd\":\"cafe\\u0301\"}",
+      "canonical": "{\"nfc\":\"caf\u00e9\",\"nfd\":\"cafe\u0301\"}",
+      "stateHash": "cc673dfe566ccf77bd1d7472865fdbd6e97e0f0b1976615dbc4af1a4037cabfc",
+      "source": "V8",
+      "note": "No Unicode normalization: the two strings stay different."
+    }
+  ],
+  "entries": {
+    "note": "Two chained entries whose hash payloads hold numbers from both bands. Each side recomputes every state hash and entry hash.",
+    "snapshots": {
+      "before": {
+        "fx": {
+          "JPYUSD": 0.0000067
+        },
+        "exposure": 10000000000000000
+      },
+      "after": {
+        "fx": {
+          "JPYUSD": 0.0000068
+        },
+        "exposure": 10000000000000002
+      }
+    },
+    "chain": [
+      {
+        "sequence": 0,
+        "action": {
+          "tool": "repriceFx",
+          "input": {
+            "pair": "JPYUSD",
+            "rate": 0.0000068,
+            "tolerance": 1e-7
+          },
+          "output": {
+            "ok": true,
+            "drift": 1.5e-7,
+            "notional": 1e+21
+          },
+          "reversalStrategy": "RESTORE",
+          "capturedState": {
+            "rate": 0.0000067
+          }
+        },
+        "stateBefore": "4be24e9e78c79fa01a67a14f6600013fcdf6b89b3230189284597720c136064b",
+        "stateAfter": "6c5ba8ac6a6df1a111a3bfaed990ecdb97c9e1b3a886618199d0c9a01b080ee7",
+        "parentHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "critic": {
+          "verdict": "PASS",
+          "reason": "within tolerance",
+          "cost": {
+            "inputTokens": 15,
+            "outputTokens": 4,
+            "model": "critic-small",
+            "latencyMs": 212,
+            "costUsd": 0.000015
+          }
+        },
+        "hash": "0fee6a3556fd64442114a706d1caa22e31c9d3a3d60cc8183c534cec4e1e9d49"
+      },
+      {
+        "sequence": 1,
+        "action": {
+          "tool": "noop",
+          "input": {},
+          "output": null
+        },
+        "stateBefore": "6c5ba8ac6a6df1a111a3bfaed990ecdb97c9e1b3a886618199d0c9a01b080ee7",
+        "stateAfter": "6c5ba8ac6a6df1a111a3bfaed990ecdb97c9e1b3a886618199d0c9a01b080ee7",
+        "parentHash": "0fee6a3556fd64442114a706d1caa22e31c9d3a3d60cc8183c534cec4e1e9d49",
+        "critic": {
+          "verdict": "PASS",
+          "reason": "ok"
+        },
+        "hash": "5c5b059d9e74036956098574b01c2fdc54fb0da5006357d297b59095d66eb5dc"
+      }
+    ]
+  },
+  "outsideDomain": [
+    {
+      "name": "integer-beyond-double-precision",
+      "json": "9007199254740993",
+      "reason": "2^53 + 1 is not expressible as an IEEE 754 double (RFC 8785 \u00a73.1).",
+      "typescript": {
+        "canonical": "9007199254740992"
+      },
+      "python": {
+        "error": "ValidationError"
+      },
+      "note": "JSON.parse rounds to 2^53 before the canonicalizer sees the value. Python keeps the exact integer and refuses it."
+    },
+    {
+      "name": "sixty-four-bit-id",
+      "json": "{\"id\":1458293847562938475}",
+      "reason": "A 64-bit identifier holds more precision than a double (RFC 8785 \u00a73.1). Carry it as a string.",
+      "typescript": {
+        "canonical": "{\"id\":1458293847562938400}"
+      },
+      "python": {
+        "error": "ValidationError"
+      }
+    },
+    {
+      "name": "overflow",
+      "json": "1e400",
+      "reason": "Out of range: parses to Infinity (RFC 8785 \u00a73.2.2.3).",
+      "typescript": {
+        "error": "Error"
+      },
+      "python": {
+        "error": "ValidationError"
+      }
+    },
+    {
+      "name": "lone-surrogate",
+      "json": "\"\\ud800\"",
+      "reason": "Not expressible as Unicode; RFC 8785 \u00a73.2.2.2 says a JCS implementation MUST stop with an error.",
+      "typescript": {
+        "canonical": "\"\\ud800\""
+      },
+      "python": {
+        "error": "ValidationError"
+      },
+      "note": "The canonicalize package writes the escape instead of stopping."
+    },
+    {
+      "name": "duplicate-property-names",
+      "json": "{\"a\":1,\"a\":2}",
+      "reason": "Duplicate property names are not I-JSON (RFC 8785 \u00a73.1). Both parsers keep the last value.",
+      "typescript": {
+        "canonical": "{\"a\":2}"
+      },
+      "python": {
+        "canonical": "{\"a\":2}"
+      }
+    }
+  ]
+}

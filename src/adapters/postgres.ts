@@ -181,7 +181,11 @@ export class PostgresLedgerStore implements LedgerStore {
       stateVersion: row.state_version || undefined,
     };
 
-    return LedgerEntry.parse(data);
+    // The schema checks the row. The entry handed back keeps `action` and
+    // `critic` as they were stored: the hash was computed over them, and the
+    // schema's own copy leaves out any member it does not name.
+    const entry = LedgerEntry.parse(data);
+    return { ...entry, action: data.action, critic: data.critic };
   }
 
   async close(): Promise<void> {

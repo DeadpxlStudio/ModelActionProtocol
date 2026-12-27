@@ -22,6 +22,8 @@ import { Ledger } from "./ledger.js";
 import type { CriticFunction } from "./critic.js";
 import { executeAction, executeSequence } from "./executor.js";
 import { executeRollback, findLastProblem, findSafePoint } from "./rollback.js";
+import type { RollbackOptions } from "./rollback.js";
+import { reversalGap } from "./tool-builder.js";
 import { verifyChain } from "./snapshot.js";
 import type { z } from "zod";
 
@@ -68,13 +70,34 @@ export class MAP {
     inputSchema: z.ZodType<TInput>,
     execute: (input: TInput) => Promise<TOutput>
   ): void {
+    this.assertNameFree(name);
     this.tools.set(name, { name, description, inputSchema, execute });
   }
 
   /**
    * Register a pre-built MAPTool object.
+   *
+   * Throws if the tool declares a reversal strategy MAP could not carry
+   * out: RESTORE without `capture()` and `restore()`, COMPENSATE without
+   * `compensate()`, or a strategy that is none of the three. Such a tool
+   * would run and then could not be rolled back. Throws too for a tool that
+   * has `compensate()` or `restore()` and declares nothing: MAP would never
+   * call it.
    */
   addTool(tool: MAPTool): void {
+    this.assertNameFree(tool.name);
+    const gap = reversalGap(tool);
+    if (gap !== undefined) {
+      const declared: unknown = tool.reversal?.strategy;
+      const hint =
+        declared === "RESTORE" || declared === "COMPENSATE"
+          ? `Build it with defineRestoreTool() or defineCompensateTool(), ` +
+            `or leave "reversal" out if the connected state is all a rollback has to restore.`
+          : tool.reversal === undefined || tool.reversal === null
+            ? `Build it with defineCompensateTool() or defineRestoreTool(), which declare the strategy, or take the function off.`
+            : `Build it with defineRestoreTool(), defineCompensateTool() or defineEscalateTool().`;
+      throw new Error(`Cannot register tool "${tool.name}": ${gap}. ${hint}`);
+    }
     this.tools.set(tool.name, tool);
   }
 
@@ -166,38 +189,35 @@ export class MAP {
 
   /**
    * Rollback to a specific ledger entry.
-   * Restores the state from before that entry's action.
-   * The rollback itself is logged to the ledger.
+   *
+   * Reverses that entry and every later entry still ACTIVE, newest first:
+   * `tool.restore(capturedState)` for RESTORE entries and
+   * `tool.compensate(input, output)` for COMPENSATE entries, against the
+   * external systems they touched (e.g., Stripe, Salesforce). Then sets the
+   * connected state back to what it was before the target entry's action,
+   * logs the rollback itself to the ledger, and marks the entries
+   * ROLLED_BACK.
+   *
+   * One rollback runs at a time: a second call while the first is still
+   * running throws.
+   *
+   * If an entry cannot be reversed, this throws `RollbackError` and changes
+   * nothing in the ledger or the connected state. If every reverser ran and
+   * the state or the ledger could then not be written, it throws with phase
+   * `"state"` or `"record"`, and a retry finishes it. Reversers that ran have
+   * already changed the outside world; `error.reversed` lists every entry
+   * whose reversal is done, in this attempt or an earlier one, and a retry
+   * passes it as `options.skip` so that none runs twice. See `rollback.ts`
+   * for the full semantics.
    */
-  async rollbackTo(entryId: string): Promise<{
+  async rollbackTo(entryId: string, options?: RollbackOptions): Promise<{
     state: unknown;
     entriesReverted: number;
   }> {
     this.assertConnected();
-    const result = await executeRollback(this.ledger, entryId);
-
-    // Apply the restored in-memory state
-    this.stateSetter!(result.state);
-
-    // Call tool.restore() for any RESTORE entries that were reverted.
-    // This pushes captured state back to external systems (e.g., Stripe, Salesforce).
-    const entries = this.ledger.getEntries();
-    for (const entry of entries) {
-      if (
-        entry.status === "ROLLED_BACK" &&
-        entry.action.reversalStrategy === "RESTORE" &&
-        entry.action.capturedState !== undefined
-      ) {
-        const tool = this.tools.get(entry.action.tool);
-        if (tool && "restore" in tool && typeof (tool as any).restore === "function") {
-          try {
-            await (tool as any).restore(entry.action.capturedState);
-          } catch {
-            // Restore failed — logged in ledger, caller can inspect
-          }
-        }
-      }
-    }
+    // The connected state is set back inside the rollback: after the
+    // reversers, before the ledger records it.
+    const result = await executeRollback(this.ledger, entryId, this.tools, options, this.stateSetter!);
 
     return {
       state: result.state,
@@ -207,14 +227,19 @@ export class MAP {
 
   /**
    * Rollback to the last known safe point (before the most recent problem).
+   * If that problem is a correction that could not be applied, the safe
+   * point is before the action it was meant to fix.
    */
-  async rollbackToSafe(): Promise<{
+  async rollbackToSafe(options?: RollbackOptions): Promise<{
     state: unknown;
     entriesReverted: number;
   } | null> {
+    // An entry still being written may yet be refused by the store: pick the
+    // safe point from what the ledger holds once its writes are done.
+    await this.ledger.settled();
     const safe = findSafePoint(this.ledger);
     if (!safe) return null;
-    return this.rollbackTo(safe.id);
+    return this.rollbackTo(safe.id, options);
   }
 
   // ─── Ledger Access ──────────────────────────────────────────────────────
@@ -273,6 +298,15 @@ export class MAP {
   }
 
   // ─── Internal ───────────────────────────────────────────────────────────
+
+  /** "ROLLBACK" is the tool name the ledger gives its own rollback entries. */
+  private assertNameFree(name: string): void {
+    if (name === "ROLLBACK") {
+      throw new Error(
+        `Cannot register a tool named "ROLLBACK": the ledger uses that name for the entries that record a rollback`
+      );
+    }
+  }
 
   private assertConnected(): void {
     if (!this.stateGetter || !this.stateSetter) {

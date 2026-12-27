@@ -1,15 +1,37 @@
 """MAP wire-format models — Pydantic v2.
 
-Conforms to SPEC.md §4. All models exclude unset/None on serialization
-(SPEC.md §5.1) so that absent optional fields don't appear in the canonical
-JSON used for hashing.
+Conforms to SPEC.md §4. The wire dump is
+``model_dump(by_alias=True, exclude_none=True)``: an optional field that is
+absent is left out, never written as ``null`` (SPEC.md §5.1).
+
+Four fields hold "any JSON value" (SPEC.md §4.6, §4.9): ``Action.output``,
+``Action.capturedState``, ``LedgerSnapshots.before`` and
+``LedgerSnapshots.after``. JSON ``null`` is one of those values, and an
+action whose output is ``null`` hashes differently from an action with no
+output. So for these four, set and unset are kept apart in every dump,
+whatever its options:
+
+- ``None`` that was passed in, or read from a ledger, is written as ``null``.
+- A field that was never set is left out.
+
+Without the first, a ledger holding ``"output": null`` (the frozen fixture
+``flagged-halt.json`` has one) changed its hash on the way through these
+models. Without the second, a plain ``model_dump()`` wrote ``None`` for an
+output nobody set, and reading it back turned "no output" into ``null``.
 """
 
 from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 # ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -18,6 +40,49 @@ GENESIS_HASH: str = "0" * 64
 # ─── Base config ────────────────────────────────────────────────────────────
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+
+def _keep_set_and_unset_apart(
+    model: BaseModel,
+    handler: SerializerFunctionWrapHandler,
+    info: SerializationInfo,
+    names: tuple[str, ...],
+) -> dict[str, Any]:
+    """Dump ``model`` so that ``names`` read back exactly as they are.
+
+    For a field whose type is "any JSON value", ``None`` that was set is the
+    value ``null`` and belongs in the dump; ``None`` that is only the default
+    means "absent" and does not. Pydantic's own options cannot say that:
+    ``exclude_none`` and ``exclude_defaults`` drop both, and a plain dump
+    writes both.
+    """
+    data: dict[str, Any] = handler(model)
+    if not isinstance(model, BaseModel):
+        # ``model_construct`` and ``model_copy(update=...)`` skip validation,
+        # so the field can hold a plain dict. It has no record of what was
+        # set; dump it as Pydantic would have.
+        return data
+    excluded = info.exclude or ()
+    included = info.include
+    keep: set[str] = set()
+    drop: set[str] = set()
+    for name in names:
+        if getattr(model, name) is not None:
+            continue
+        if name not in model.model_fields_set:
+            drop.add(name)
+        elif name not in excluded and (included is None or name in included):
+            keep.add(name)
+    if not (keep - data.keys()) and not (drop & data.keys()):
+        return data
+    # Rebuild in declaration order, so the dump reads as it always has.
+    return {
+        name: data.get(name)
+        for name in type(model).model_fields
+        if (name in data or name in keep) and name not in drop
+    }
+
 
 # ─── Verdicts and statuses ──────────────────────────────────────────────────
 
@@ -99,6 +164,14 @@ class Action(BaseModel):
     reversalStrategy: ReversalStrategy | None = None
     capturedState: Any = None
 
+    # No return annotation, on purpose: with one, Pydantic would publish it as
+    # this model's JSON schema in serialization mode, in place of the fields.
+    @model_serializer(mode="wrap")
+    def _wire(  # type: ignore[no-untyped-def]
+        self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
+    ):
+        return _keep_set_and_unset_apart(self, handler, info, ("output", "capturedState"))
+
 
 # Back-compat alias for the spec's exact name.
 ActionRecord = Action
@@ -112,6 +185,13 @@ class LedgerSnapshots(BaseModel):
 
     before: Any = None
     after: Any = None
+
+    # No return annotation: see ``Action._wire``.
+    @model_serializer(mode="wrap")
+    def _wire(  # type: ignore[no-untyped-def]
+        self, handler: SerializerFunctionWrapHandler, info: SerializationInfo
+    ):
+        return _keep_set_and_unset_apart(self, handler, info, ("before", "after"))
 
 
 # ─── Ledger entry ───────────────────────────────────────────────────────────
@@ -206,9 +286,10 @@ class LedgerExport(BaseModel):
 
 
 def to_jsonable(model: BaseModel) -> dict[str, Any]:
-    """Pydantic dump shape used for hashing — by_alias, exclude_none.
+    """The wire dump, used for hashing and export — by_alias, exclude_none.
 
     The wire format spec (§5.1) requires absent optional fields to be
-    omitted. This helper centralizes the dump configuration.
+    omitted. This helper centralizes the dump configuration. An explicit
+    ``null`` in an "any JSON value" field is kept; see the module docstring.
     """
     return model.model_dump(by_alias=True, exclude_none=True)

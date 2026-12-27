@@ -2,11 +2,13 @@ import type { LedgerEntry, LedgerEntryStatus } from "./protocol.js";
 
 /**
  * LedgerStore Interface
- * 
- * Provides persistence for ledger entries. Implementations can be:
+ *
+ * Provides persistence for ledger entries. Implementations:
  * - In-memory (default): Simple array-based storage, not persistent.
- * - SQLite: Local file persistence for single-process use (Implemented).
- * - PostgreSQL: Planned for production-grade, multi-process deployments (See Issue #3).
+ * - SQLite (`@model-action-protocol/core/sqlite`): Local file persistence
+ *   for single-process use.
+ * - PostgreSQL (`@model-action-protocol/core/postgres`): Multi-process
+ *   deployments, with a session id per ledger.
  */
 export interface LedgerStore {
   /** Append a new entry to the store */

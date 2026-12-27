@@ -34,7 +34,7 @@ from .core.action import (
     LedgerExport,
     LedgerStats,
 )
-from .core.critic import Critic
+from .core.critic import Critic, unhashable
 from .core.ledger import Ledger
 from .core.reversal import Reverser, ReverserRegistry
 from .exceptions import EntryNotFound
@@ -190,13 +190,28 @@ class Map:
         if self._critic is None:
             return CriticResult(verdict="PASS", reason="no critic configured")
         try:
-            return self._critic(action, state_before, state_after)
+            result = self._critic(action, state_before, state_after)
         except Exception as e:
             logger.warning("critic raised; failing closed to FLAGGED: %s", e)
             return CriticResult(
                 verdict="FLAGGED",
                 reason=f"critic raised (defaulting to FLAGGED): {e}",
             )
+        # The verdict goes into the hashed entry. One the ledger cannot hash
+        # would make the append raise, and the action would go unrecorded.
+        if not isinstance(result, CriticResult):
+            return CriticResult(
+                verdict="FLAGGED",
+                reason="critic returned something that is not a verdict (defaulting to FLAGGED)",
+            )
+        why = unhashable(result)
+        if why is not None:
+            logger.warning("critic verdict cannot be recorded; failing closed to FLAGGED: %s", why)
+            return CriticResult(
+                verdict="FLAGGED",
+                reason=f"critic returned a value the ledger cannot record (defaulting to FLAGGED): {why}",
+            )
+        return result
 
     # ─── Rollback ──────────────────────────────────────────────────────────
 
@@ -236,9 +251,10 @@ class Map:
             NotReversible: an affected entry has no registered reverser
                 AND the runtime requires one (currently never — missing
                 reversers are skipped silently in v0.1).
-            ReversalFailed: a registered reverser raised. The exception
-                wraps the underlying error; the failed entry's id and tool
-                are in the message.
+            ReversalFailed: a registered reverser raised. The message
+                names the tool; the reverser's own exception is its
+                ``__cause__``. It does not say which entry failed or which
+                reversers had already run.
         """
         target = self._ledger.get_entry(entry_id)
         if target is None:
@@ -266,7 +282,10 @@ class Map:
                     e.id,
                 )
                 continue
-            self._reversers.execute(e.action, e.action.output)
+            # A copy: what a reverser does to what it is given stays out of
+            # the ledger.
+            recorded = e.action.model_copy(deep=True)
+            self._reversers.execute(recorded, recorded.output)
 
         # All reversers succeeded → update ledger state atomically.
         return self._ledger.rollback_to(entry_id)
