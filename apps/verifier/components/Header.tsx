@@ -7,7 +7,7 @@ export function Header() {
         <Link href="/" className="flex items-center gap-2 font-mono text-sm">
           <span className="size-1.5 rounded-full bg-[var(--color-accent)]" />
           <span className="font-semibold tracking-tight">map</span>
-          <span className="text-[var(--color-text-faint)]">verifier</span>
+          <span className="text-[var(--color-text-faint)] max-[359px]:hidden">verifier</span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-3 text-xs">
           <Link
@@ -25,7 +25,7 @@ export function Header() {
             GitHub
           </a>
           <a
-            href="https://github.com/DeadpxlStudio/ModelActionProtocol/tree/main/packages/cli"
+            href="https://www.npmjs.com/package/@model-action-protocol/cli"
             target="_blank"
             rel="noreferrer"
             className="px-2 py-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"

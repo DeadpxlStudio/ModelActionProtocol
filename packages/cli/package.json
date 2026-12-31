@@ -1,7 +1,7 @@
 {
   "name": "@model-action-protocol/cli",
   "version": "0.1.0",
-  "description": "MAP CLI — verify ledgers, wrap MCP servers, and inspect agent provenance from the command line.",
+  "description": "MAP CLI — verify an AI agent's ledger, or several agents' ledgers as one workstream, from the command line.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -42,5 +42,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

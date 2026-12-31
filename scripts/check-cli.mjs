@@ -5,6 +5,10 @@
 // spec/fixtures/v0.2/cases.json.
 //
 //   npm run build && npm run build:cli && node scripts/check-cli.mjs
+//
+// It takes the path of another copy, such as one installed from npm:
+//
+//   node scripts/check-cli.mjs <folder>/node_modules/@model-action-protocol/cli/bin/map.js
 // =============================================================================
 
 import { spawn, spawnSync } from "node:child_process";
@@ -14,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const CLI = join(ROOT, "packages", "cli", "bin", "map.js");
+const CLI = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, "packages", "cli", "bin", "map.js");
 const V1 = join(ROOT, "spec", "fixtures", "v0.1");
 const V2 = join(ROOT, "spec", "fixtures", "v0.2");
 const EXIT = { verified: 0, broken: 1, inconclusive: 3 };

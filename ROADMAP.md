@@ -1,6 +1,6 @@
 # MAP Roadmap
 
-_Last updated 2026-12-19._
+_Last updated 2026-12-30._
 
 ## Where v0.1 stands
 
@@ -11,7 +11,7 @@ Shipped and tested in both reference implementations (TypeScript `@model-action-
 - Rollback as a logged entry: reversers run newest first, and a reverser that fails leaves the ledger untouched
 - Persistent stores: SQLite and PostgreSQL, in both languages. The PostgreSQL stores' tests need a database and do not run in CI
 - LearningEngine: correction patterns, proposed rules, fine-tuning and agent-memory exports
-- A `map verify` CLI and a web verifier at verify.modelactionprotocol.org
+- A `map verify` CLI (`npx @model-action-protocol/cli`) and a web verifier at verify.modelactionprotocol.org
 - Cross-language conformance held by three checks: frozen fixtures, shared canonicalization vectors, and a differential test in CI where each implementation verifies random ledgers the other wrote
 
 ### Known limits of v0.1
@@ -40,7 +40,6 @@ These are properties of the v0.1 design, not bugs. Most of them are what v0.2 is
 - **The TypeScript reader is looser than the spec.** It loads an entry whose `cost` holds a count that is not a whole number of 0 or more, or whose `correction` or `cost` has a member the spec does not name. 0.2.0 could write both, and `Ledger.append`, called directly, still can; the executor no longer does. Python refuses to load such an entry.
 - **Input outside RFC 8785's domain is not handled alike.** TypeScript hashes a string holding a lone surrogate and rounds an integer no double holds; Python refuses both. `spec/vectors/README.md` lists the cases. Keep such values out of what you record.
 - **Python's Anthropic integration records what succeeded.** `wrap_tool_call` runs the tool and then records it. A tool that raises is returned to the model as an error and is not recorded, and an output the ledger cannot hash raises after the tool has run.
-- **The CLI is not on npm.** Run it from a clone.
 
 ## v0.2 — a record more than one party can trust
 
@@ -67,7 +66,6 @@ Still to do:
 
 Worth doing; not yet placed in a version.
 
-- Publishing the CLI to npm
 - Session binding: a session nonce in every entry hash, against fork and replay
 - Concurrency: a lock on `execute`, or optimistic concurrency through `stateVersion`
 - One nesting limit, shared by writers and verifiers in both languages

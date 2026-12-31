@@ -23,13 +23,13 @@ Paste your agent's ledger into the **MAP Verifier** and see what happened — ev
 
 **Web verifier:** [`verify.modelactionprotocol.org`](https://verify.modelactionprotocol.org)
 
-**CLI** (not on npm yet; run it from a clone):
+**CLI** (Node 20 or later):
 ```bash
-git clone https://github.com/DeadpxlStudio/ModelActionProtocol.git && cd ModelActionProtocol
-npm install && npm run build && npm run build:cli
-node packages/cli/bin/map.js verify ./agent.ledger.json
+npx @model-action-protocol/cli verify ./agent.ledger.json
 # or pipe a ledger from your agent:
-your-agent | jq '.ledger' | node packages/cli/bin/map.js verify -
+your-agent | jq '.ledger' | npx @model-action-protocol/cli verify -
+# no ledger yet? the specification has one:
+curl -sL https://raw.githubusercontent.com/DeadpxlStudio/ModelActionProtocol/main/spec/fixtures/v0.1/pass-only-3-actions.json | npx @model-action-protocol/cli verify -
 ```
 
 Don't have a ledger yet? [Try the conformance sample](https://verify.modelactionprotocol.org/?url=https://raw.githubusercontent.com/DeadpxlStudio/ModelActionProtocol/main/spec/fixtures/v0.1/pass-only-3-actions.json) — or [a tampered version](https://verify.modelactionprotocol.org/?url=https://raw.githubusercontent.com/DeadpxlStudio/ModelActionProtocol/main/apps/verifier/public/sample-tampered.ledger.json) (can you spot the corruption?).
@@ -45,7 +45,7 @@ Workspace monorepo. Two reference implementations of the spec, plus the verifier
 | `spec/` | Frozen v0.1 wire-format spec, 6 conformance fixtures, canonicalization vectors; the v0.2 working draft, its fixtures and vectors | — (canonical) |
 | `src/` (root) | TS reference impl — `MAP` class, ledger, critic, tool builders. `src/v2/`: the v0.2 draft's signed ledger and verifier | `@model-action-protocol/core` (npm); the draft as `@model-action-protocol/core/v2` |
 | `python/` | Python reference impl — `Map` orchestrator, ledger, critic, reverser registry. `map.v2`: the v0.2 draft's verifier | `model-action-protocol` (PyPI) |
-| `packages/cli/` | `map verify` CLI | not published yet; run from a clone |
+| `packages/cli/` | `map verify` CLI | `@model-action-protocol/cli` (npm) |
 | `apps/verifier/` | Hosted web verifier (Next.js) | runs at `verify.modelactionprotocol.org` |
 | `examples/tools-stripe/` | Reference tool integration | — |
 | `scripts/generate-fixtures.ts` | Regenerates the v0.1 conformance fixtures (run once at freeze) | — |
@@ -487,7 +487,7 @@ When work passes from one agent to another, say from an HR agent to a finance ag
 - **Three answers, not two:** verified, broken, or inconclusive, with what could not be checked listed.
 
 ```bash
-node packages/cli/bin/map.js verify hr.json finance.json payroll.json --keys keys.json
+npx @model-action-protocol/cli verify hr.json finance.json payroll.json --keys keys.json
 ```
 
 [`spec/fixtures/v0.2/`](spec/fixtures/v0.2/) holds that HR → finance → payroll workstream and five altered copies: a forged handoff, a denied handoff, a backdated review, the key set left out, and HR's ledger left out. The CLI and the verifier app's `/workstream` page give each its expected answer. TypeScript writes and verifies v0.2 ledgers (`@model-action-protocol/core/v2`); Python verifies them (`map.v2`, with the `v2` extra) and does not write them yet. In CI, on every pull request to `main`, the two verifiers check 2,000 random and damaged workstreams, from a new seed each run, and must agree on every finding. Every named kind of damage is applied in turn, so a rare one is not left to chance.
