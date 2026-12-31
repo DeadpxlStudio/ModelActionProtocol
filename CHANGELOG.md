@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-Planned as `@model-action-protocol/core` **0.3.0** and `model-action-protocol` (Python) **0.1.3**. The spec stays at 0.1.0 and gains dated errata (`spec/SPEC.md`, Appendix B). The six frozen fixtures are untouched and verify as before.
+### Fixed — verifier page
+
+- The page said the check runs in your browser. It runs on the site's server, and the page now says so.
+- It said nothing leaves your browser until you click Verify. That holds for pasted text; a file is sent as soon as it is opened or dropped, and a sample as soon as it is chosen. The page now says that about files.
+- The command in the footer and the CLI link in the header used an npm package that does not exist. They now give the command that works from a clone, and link to it.
+- `/workstream` scrolled sideways on a phone. It no longer does.
+
+## `@model-action-protocol/core` 0.3.0 and `model-action-protocol` (Python) 0.1.3 — 2026-12-30
+
+On npm and PyPI. Both were built from `e94756b`. The spec stays at 0.1.0 and gains dated errata (`spec/SPEC.md`, Appendix B). The six frozen fixtures are untouched and verify as before.
 
 ### Fixed — hashes the two implementations did not agree on
 

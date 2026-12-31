@@ -10,7 +10,7 @@ const SITE_URL =
 export const metadata: Metadata = {
   title: "MAP Verifier — paste an agent ledger, see what happened",
   description:
-    "Paste any agent's ledger and verify every action, every critic verdict, every state diff — chain integrity proven end-to-end, in your browser.",
+    "Paste an agent's ledger to see every action, every critic verdict and every state diff, with the hash chain checked end to end.",
   metadataBase: new URL(SITE_URL),
   openGraph: {
     title: "MAP Verifier",

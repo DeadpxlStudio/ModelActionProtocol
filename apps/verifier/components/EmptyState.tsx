@@ -63,7 +63,7 @@ export function EmptyState({
           <span className="text-[var(--color-text-muted)]">See what happened.</span>
         </h1>
         <p className="text-[var(--color-text-muted)] text-sm sm:text-base max-w-xl mx-auto">
-          The Model Action Protocol logs every autonomous agent action with a hash-chained, tamper-evident receipt. Paste one here to verify it end-to-end in your browser.
+          The Model Action Protocol logs every autonomous agent action with a hash-chained, tamper-evident receipt. Paste one here to verify it end to end.
         </p>
       </div>
 
@@ -144,7 +144,8 @@ export function EmptyState({
       </form>
 
       <p className="text-center text-xs text-[var(--color-text-faint)]">
-        nothing leaves your browser unless you click <span className="font-mono text-[var(--color-text-muted)]">Verify</span>
+        The check runs on this site&apos;s server, and nothing is stored. Pasted text is sent when you click{" "}
+        <span className="font-mono text-[var(--color-text-muted)]">Verify</span>. A file is sent as soon as you open or drop it.
       </p>
       <p className="text-center text-xs text-[var(--color-text-faint)]">
         Several agents, with signed ledgers (v0.2 draft)?{" "}

@@ -5,10 +5,21 @@ export function Footer() {
         <div className="space-y-1">
           <div className="font-mono">
             <span className="text-[var(--color-text-muted)]">$</span>{" "}
-            <span className="text-[var(--color-text)]">npx -p @model-action-protocol/cli map verify</span>{" "}
+            <span className="text-[var(--color-text)]">node packages/cli/bin/map.js verify</span>{" "}
             <span className="text-[var(--color-accent)]">./agent.ledger.json</span>
           </div>
-          <p>verify a ledger from your terminal — same code as this page</p>
+          <p>
+            verify a ledger from your terminal, in{" "}
+            <a
+              href="https://github.com/DeadpxlStudio/ModelActionProtocol/tree/main/packages/cli"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline underline-offset-2"
+            >
+              a clone of the repo
+            </a>
+            : the same check as this page
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <span>by</span>
