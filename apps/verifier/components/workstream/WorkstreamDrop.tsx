@@ -140,18 +140,9 @@ export function WorkstreamDrop({
       </div>
 
       <p className="text-center text-xs text-[var(--color-text-faint)]">
-        The files go to this site&apos;s server, are verified there, and are not stored. To keep them on your machine, run the{" "}
-        <a
-          href="https://github.com/DeadpxlStudio/ModelActionProtocol/tree/main/packages/cli"
-          target="_blank"
-          rel="noreferrer"
-          className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] underline underline-offset-2"
-        >
-          CLI
-        </a>
-        :{" "}
-        <span className="inline-block font-mono text-[var(--color-text-muted)] sm:whitespace-nowrap">
-          map verify hr.json finance.json payroll.json --keys keys.json
+        The files go to this site&apos;s server, are verified there, and are not stored. To keep them on your machine:{" "}
+        <span className="inline-block font-mono text-[var(--color-text-muted)] md:whitespace-nowrap">
+          npx @model-action-protocol/cli verify hr.json finance.json payroll.json --keys keys.json
         </span>
       </p>
 

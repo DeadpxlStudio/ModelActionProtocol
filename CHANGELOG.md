@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## `@model-action-protocol/cli` 0.1.0, and the verifier page — 2026-12-30
+
+### Added — the CLI is on npm
+
+- `npx @model-action-protocol/cli verify ./agent.ledger.json` checks a ledger with nothing to clone or build. `npm install -g @model-action-protocol/cli` installs the `map` command.
+- `scripts/pack-cli.mjs` packs it. In the repository the CLI depends on the core by path; on npm it depends on core `^0.3.0`. `scripts/check-cli.mjs` now takes the path of an installed CLI, so a packed one goes through the same checks.
+- Its description said that it wraps MCP servers. It doesn't, and the description no longer says so.
 
 ### Fixed — verifier page
 
 - The page said the check runs in your browser. It runs on the site's server, and the page now says so.
 - It said nothing leaves your browser until you click Verify. That holds for pasted text; a file is sent as soon as it is opened or dropped, and a sample as soon as it is chosen. The page now says that about files.
-- The command in the footer and the CLI link in the header used an npm package that does not exist. They now give the command that works from a clone, and link to it.
-- `/workstream` scrolled sideways on a phone. It no longer does.
+- The command in the footer and the CLI link in the header used an npm package that did not exist. It does now, and both work.
+- `/workstream` scrolled sideways on a phone, and the menu did on the smallest ones. Neither does now.
 
 ## `@model-action-protocol/core` 0.3.0 and `model-action-protocol` (Python) 0.1.3 — 2026-12-30
 
@@ -147,7 +153,7 @@ Three things the differential test found while the draft was written. Each is no
 
 - **v0.1.2 below says 0.1.1 "has been yanked from PyPI".** As of 2026-12-19 it has not: PyPI lists both 0.1.1 files as not yanked.
 - **v0.1.0 below says the fixtures "verify byte-identical in both directions".** True of the six fixtures verified as the JSON they are, which hold no value from the ranges under "Fixed" above. Read into the 0.1.2 Pydantic models first, two of them did not verify (see `null` above).
-- `@model-action-protocol/cli` has not been published to npm. The install commands in earlier READMEs did not work; run it from a clone.
+- `@model-action-protocol/cli` was not on npm before 2026-12-30, so the install commands in earlier READMEs did not work.
 
 ## v0.1.2 (Python reference implementation) — 2026-04-25
 
