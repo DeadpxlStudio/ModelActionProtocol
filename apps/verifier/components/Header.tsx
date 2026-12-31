@@ -25,7 +25,7 @@ export function Header() {
             GitHub
           </a>
           <a
-            href="https://www.npmjs.com/package/@model-action-protocol/cli"
+            href="https://github.com/DeadpxlStudio/ModelActionProtocol/tree/main/packages/cli"
             target="_blank"
             rel="noreferrer"
             className="px-2 py-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
